@@ -198,7 +198,9 @@
         #chart .line-actual { stroke: #8CFF6B; stroke-width: 4; fill: none; }
         #chart .line-lag1 { stroke: var(--cream); stroke-width: 3; fill: none; stroke-dasharray: 10 8; opacity: 0.9; }
         #chart .line-fc { stroke: var(--m-orange); stroke-width: 5; fill: none; stroke-dasharray: 14 8; }
-        #chart .dot-pastfc { fill: #C792EA; opacity: 0.85; stroke: none; }
+        #chart .line-pastfc-halo { stroke: #0B0714; stroke-width: 8; fill: none; stroke-linejoin: round; stroke-linecap: round; opacity: 0.9; }
+        #chart .line-pastfc { stroke: #C792EA; stroke-width: 4; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+        #chart .dot-pastfc { fill: #C792EA; stroke: none; }
         #chart .band { fill: rgba(225, 5, 0, 0.30); stroke: none; }
 
         .legend { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 0.5rem; font-size: 1.05rem; color: var(--cream); }
@@ -1196,6 +1198,7 @@
             var histMapC = {};
             history.forEach(function (p) { histMapC[p.utc.getTime()] = p.price; });
             var pastFc = pastForecastSeries(loadPreds(), histMapC, x0f, x1f, nowMs);
+            var pastFcCut = pastFc.filter(function (p) { return p.t <= lastUtc; }); // trace stops at the end of the green published region, never follows the future (orange) median
             var inView = function (t) { return t >= x0 - HOUR_MS && t <= x1 + HOUR_MS; };
             var inWin = function (t) { return t >= x0 && t <= x1; }; // hard clip for drawn polylines
             var vis = series.filter(function (e) { return inView(e.t); });
@@ -1214,7 +1217,7 @@
                                  dispDkkMwh(f.q90, t, tariffs, state.showFees));
                 });
             }
-            pastFc.forEach(function (p) { if (inView(p.t)) allVals.push(dispDkkMwh(p.v, p.t, tariffs, state.showFees)); });
+            pastFcCut.forEach(function (p) { if (inView(p.t)) allVals.push(dispDkkMwh(p.v, p.t, tariffs, state.showFees)); });
             if (!allVals.length) allVals = series.map(function (e) { return e.v; });
             if (!allVals.length) { svg.innerHTML = ""; return; }
             var yMin = Math.min.apply(null, allVals), yMax = Math.max.apply(null, allVals);
@@ -1274,10 +1277,15 @@
                 s += '<polygon class="band" points="' + band + '"/>';
                 s += '<polyline class="line-fc" points="' + fPts.map(function (p) { return X(p.t) + "," + Y(p.m); }).join(" ") + '"/>';
             }
-            var pastFcVis = pastFc.filter(function (p) { return p.t >= x0; }); // clip to the visible window
-            pastFcVis.forEach(function (p) { // dots, not a line — clearly visible but not heavy
-                s += '<circle class="dot-pastfc" cx="' + X(p.t) + '" cy="' + Y(dispDkkMwh(p.v, p.t, tariffs, state.showFees)) + '" r="3.5"/>';
-            });
+            var pastFcVis = pastFcCut.filter(function (p) { return inWin(p.t); }); // clip to the visible window (and pastFcCut already stops at lastUtc)
+            if (pastFcVis.length === 1) { // single visible point: dot fallback
+                var q0 = pastFcVis[0];
+                s += '<circle class="dot-pastfc" cx="' + X(q0.t) + '" cy="' + Y(dispDkkMwh(q0.v, q0.t, tariffs, state.showFees)) + '" r="4"/>';
+            } else if (pastFcVis.length > 1) { // solid purple line on a dark halo, drawn over the orange forecast median
+                var pfPts = pastFcVis.map(function (p) { return X(p.t) + "," + Y(dispDkkMwh(p.v, p.t, tariffs, state.showFees)); }).join(" ");
+                s += '<polyline class="line-pastfc-halo" points="' + pfPts + '"/>' +
+                     '<polyline class="line-pastfc" points="' + pfPts + '"/>';
+            }
             s += '<line id="tipLine" y1="' + padT + '" y2="' + (H - padB) + '" stroke="rgba(255,250,235,0.75)" stroke-width="2" stroke-dasharray="4 4" style="display:none"/>' +
                  '<circle id="tipDot" r="6" fill="#FFFAEB" stroke="#000000" stroke-width="2" style="display:none"/>';
             svg.innerHTML = s;
