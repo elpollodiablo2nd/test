@@ -46,6 +46,21 @@ CHUNK_CHAR_BUDGET = 7_000
 TRANSLATE_BATCH_CHARS = 9_000
 TRANSLATE_CONCURRENCY = 4
 TTS_CONCURRENCY = 4
+API_RETRY_ATTEMPTS = 8
+API_RETRY_BASE_DELAY_S = 20.0
+API_RETRY_MAX_DELAY_S = 180.0
+
+
+async def retry_api_call(fn, attempts: int = API_RETRY_ATTEMPTS):
+    delay = API_RETRY_BASE_DELAY_S
+    for attempt in range(1, attempts + 1):
+        try:
+            return await fn()
+        except Exception:
+            if attempt == attempts:
+                raise
+            await asyncio.sleep(min(delay, API_RETRY_MAX_DELAY_S))
+            delay *= 2
 ROLE_SAMPLE_SEGMENTS = 24
 CONTEXT_BIAS = [
     "Olvid",
@@ -618,7 +633,7 @@ async def translate_transcript(
             ),
         )
         async with semaphore:
-            response = await mistralai_chat_complete(request)
+            response = await retry_api_call(lambda: mistralai_chat_complete(request))
         content = extract_text_content(response.choices[0].message.content)
         translated = TranslationBatch.model_validate_json(extract_json_object(content))
         return {item.i: item.en for item in translated.items}
@@ -805,11 +820,13 @@ async def synthesize_and_deliver_chunk(
 
     async def synth(voice_id: str, piece: str) -> bytes:
         async with semaphore:
-            response = await client.audio.speech.complete_async(
-                model=TTS_MODEL,
-                input=piece,
-                voice_id=voice_id,
-                response_format="mp3",
+            response = await retry_api_call(
+                lambda: client.audio.speech.complete_async(
+                    model=TTS_MODEL,
+                    input=piece,
+                    voice_id=voice_id,
+                    response_format="mp3",
+                )
             )
         return base64.b64decode(response.audio_data)
 
