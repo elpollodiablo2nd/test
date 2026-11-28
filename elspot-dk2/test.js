@@ -318,6 +318,11 @@ check("medianError null when few", Core.medianError(biased.slice(0, 5)) === null
     check("pastForecastSeries filters to actuals+window, sorted, medD preferred",
         pf.length === 4 && pf[0].v === 510 && pf[1].v === 500 && pf.every((e, i) => i === 0 || e.t > pf[i - 1].t));
     check("pastForecastSeries window cut", Core.pastForecastSeries(preds, act, t0 + 20 * H, t0 + 99 * H).length === 1);
+    // hours >= nowMs are included WITHOUT an actual (trace continues from now into the future)
+    const nowX = t0 + 12 * H;
+    const pf2 = Core.pastForecastSeries(preds, act, t0, t0 + 99 * H, nowX);
+    check("pastForecastSeries includes future preds without actuals",
+        pf2.some(e => e.t > nowX) && pf2.filter(e => e.t < nowX).every(e => act[e.t] != null));
     const m = Core.fcMaePct(preds, act, 24);
     // h<24 rows: errs |510-500|=10, |500-510|=10, |999-520|=479 ; acts 500,510,520
     check("fcMaePct h<24", m && m.n === 3 && Math.abs(m.maePct - (10 + 10 + 479) / 3 / ((500 + 510 + 520) / 3) * 100) < 1e-9);

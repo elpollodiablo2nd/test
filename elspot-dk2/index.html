@@ -502,12 +502,11 @@
 
         // past forecast medians whose hour already has an actual price (accuracy trace + MAE stat);
         // uses medD (the calibrated median actually displayed) when present, else raw med
-        function pastForecastSeries(preds, actMap, fromMs, toMs) {
+        function pastForecastSeries(preds, actMap, fromMs, toMs, nowMs) {
             var out = [];
             (preds || []).forEach(function (p) {
-                var a = actMap[p.t];
-                if (a == null || !isFinite(a)) return;
                 if (p.t < fromMs || p.t > toMs) return;
+                if (p.t < nowMs) { var a = actMap[p.t]; if (a == null || !isFinite(a)) return; } // past hours need the actual
                 out.push({ t: p.t, v: p.medD != null ? p.medD : p.med, lo: p.q10, hi: p.q90 });
             });
             out.sort(function (a, b) { return a.t - b.t; });
@@ -1196,7 +1195,7 @@
             series.sort(function (a, b) { return a.t - b.t; });
             var histMapC = {};
             history.forEach(function (p) { histMapC[p.utc.getTime()] = p.price; });
-            var pastFc = pastForecastSeries(loadPreds(), histMapC, x0f, x1f);
+            var pastFc = pastForecastSeries(loadPreds(), histMapC, x0f, x1f, nowMs);
             var inView = function (t) { return t >= x0 - HOUR_MS && t <= x1 + HOUR_MS; };
             var inWin = function (t) { return t >= x0 && t <= x1; }; // hard clip for drawn polylines
             var vis = series.filter(function (e) { return inView(e.t); });
@@ -1240,8 +1239,7 @@
                      '<text class="axis" x="' + X(t) + '" y="' + (H - padB + Math.round(axisPx * 1.65)) + '" text-anchor="middle">' + dl.slice(11, 16) + "</text>";
             }
             if (nowMs >= x0 && nowMs <= x1) {
-                s += '<line class="now" x1="' + X(nowMs) + '" y1="' + padT + '" x2="' + X(nowMs) + '" y2="' + (H - padB) + '"/>' +
-                     '<text class="axis" x="' + X(nowMs) + '" y="' + (padT + Math.round(axisPx * 0.5)) + '" text-anchor="middle">NOW</text>';
+                s += '<line class="now" x1="' + X(nowMs) + '" y1="' + padT + '" x2="' + X(nowMs) + '" y2="' + (H - padB) + '"/>';
             }
             var pub = series.filter(function (e) { return e.kind === "pub" && inWin(e.t); });
             if (pub.length) {
