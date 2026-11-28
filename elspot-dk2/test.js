@@ -77,6 +77,12 @@ check("nearestSeriesEntry empty -> null", Core.nearestSeriesEntry([], 0) == null
 const tlF = Core.tipLines(tsB, 1.4);
 check("tipLines forecast = label + median + q10-q90 + baseline", tlF[0][0] === "22/11 12:00" && tlF[1][0].indexOf("median") > 0 && tlF[2][0].indexOf("q10") === 0 && tlF[3][0].indexOf("baseline") === 0);
 check("tipLines published", Core.tipLines(tsA, null)[1][0].indexOf("published") > 0 && Core.tipLines(tsA, null).length === 2);
+check("tipLines historic median line", (function () {
+    const tl = Core.tipLines(tsA, null, 0.9);
+    const tl2 = Core.tipLines(tsB, 1.4, 0.8);
+    return tl.length === 3 && tl[2][1] === "#C792EA" && tl[2][0].indexOf("timestral median") === 0
+        && tl2.length === 5 && tl2[3][1] === "#C792EA" && tl2[4][0].indexOf("baseline") === 0;
+})());
 
 // modelCacheKey: bundled models are not cached, downloadable ones are
 check("modelCacheKey 5M bundled -> null", Core.modelCacheKey("5M") === null);

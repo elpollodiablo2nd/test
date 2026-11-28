@@ -427,7 +427,7 @@
         }
 
         // tooltip lines for a traced chart point: [[text, color], ...]
-        function tipLines(e, lag1Val) {
+        function tipLines(e, lag1Val, pastVal) {
             var out = [[dkShort(e.dk), "var(--cream)"]];
             if (e.kind === "fc") {
                 out.push([fmtKwh(e.v) + " kr/kWh · median", "var(--m-orange)"]);
@@ -435,6 +435,7 @@
             } else {
                 out.push([fmtKwh(e.v) + " kr/kWh · published", "#8CFF6B"]);
             }
+            if (pastVal != null) out.push(["timestral median " + fmtKwh(pastVal) + " kr/kWh", "#C792EA"]); // historic forecast dot at this hour
             if (lag1Val != null) out.push(["baseline " + fmtKwh(lag1Val) + " kr/kWh", "var(--cream)"]);
             return out;
         }
@@ -1281,7 +1282,7 @@
                  '<circle id="tipDot" r="6" fill="#FFFAEB" stroke="#000000" stroke-width="2" style="display:none"/>';
             svg.innerHTML = s;
             svg.style.setProperty("--axis-px", axisPx + "px");
-            state.chartGeom = { W: W, H: H, padL: padL, padR: padR, x0: x0, x1: x1, X: X, Y: Y, series: series, lag1: lag1Tip, full0: x0f, full1: x1f };
+            state.chartGeom = { W: W, H: H, padL: padL, padR: padR, x0: x0, x1: x1, X: X, Y: Y, series: series, lag1: lag1Tip, pastFc: pastFcCut, full0: x0f, full1: x1f };
             var zb = document.getElementById("zoomReset");
             if (zb) zb.textContent = (x1f - x0f <= vw.span + 1 ? "1×" : Math.round((x1f - x0f) / vw.span) + "×");
         }
@@ -1831,11 +1832,16 @@
             if (!e) { hideChartTip(); return; }
             var lag1Val = null;
             for (var i = 0; i < g.lag1.length; i++) if (g.lag1[i].t === e.t) lag1Val = g.lag1[i].v;
+            var pastVal = null; // historic median (purple dot) at the traced hour, in display units
+            if (g.pastFc) {
+                var tar = tariffsFor();
+                for (var j = 0; j < g.pastFc.length; j++) if (g.pastFc[j].t === e.t) { pastVal = dispDkkMwh(g.pastFc[j].v, e.t, tar, state.showFees); break; }
+            }
             var x = g.X(e.t), y = g.Y(e.v);
             var line = svg.querySelector("#tipLine"), dot = svg.querySelector("#tipDot");
             if (line) { line.style.display = ""; line.setAttribute("x1", x); line.setAttribute("x2", x); }
             if (dot) { dot.style.display = ""; dot.setAttribute("cx", x); dot.setAttribute("cy", y); }
-            tip.innerHTML = tipLines(e, lag1Val).map(function (l) {
+            tip.innerHTML = tipLines(e, lag1Val, pastVal).map(function (l) {
                 return '<div style="color:' + l[1] + '">' + l[0] + "</div>";
             }).join("");
             tip.hidden = false;
