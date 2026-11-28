@@ -44,6 +44,8 @@ MAX_PART_MP3_BYTES = 2_700_000
 MAX_TTS_INPUT_CHARS = 3_000
 CHUNK_CHAR_BUDGET = 7_000
 TRANSLATE_BATCH_CHARS = 9_000
+TRANSLATE_CONCURRENCY = 4
+TTS_CONCURRENCY = 4
 ROLE_SAMPLE_SEGMENTS = 24
 CONTEXT_BIAS = [
     "Olvid",
@@ -595,7 +597,9 @@ async def translate_transcript(
 ) -> Transcript:
     turns = merge_turns(segments, roles)
     batches = plan_translation_batches(turns)
-    for batch in batches:
+    semaphore = asyncio.Semaphore(TRANSLATE_CONCURRENCY)
+
+    async def run_batch(batch: list[Turn]) -> dict[int, str]:
         listing = "\n".join(f"[{t.idx}] {t.speaker}: {t.text_fr}" for t in batch)
         request = ChatCompletionRequest(
             model=CHAT_MODEL,
@@ -613,10 +617,14 @@ async def translate_transcript(
                 response_format_from_pydantic_model(TranslationBatch)
             ),
         )
-        response = await mistralai_chat_complete(request)
+        async with semaphore:
+            response = await mistralai_chat_complete(request)
         content = extract_text_content(response.choices[0].message.content)
         translated = TranslationBatch.model_validate_json(extract_json_object(content))
-        by_index = {item.i: item.en for item in translated.items}
+        return {item.i: item.en for item in translated.items}
+
+    batch_results = await asyncio.gather(*[run_batch(batch) for batch in batches])
+    for batch, by_index in zip(batches, batch_results):
         for turn in batch:
             turn.text_en = (by_index.get(turn.idx) or "").strip() or turn.text_fr
     return Transcript(
@@ -788,18 +796,28 @@ async def synthesize_and_deliver_chunk(
         )
         buffer = b""
 
+    jobs: list[tuple[str, str]] = []
     for turn in turns:
         voice_id = host_voice_id if turn.role == "host" else guest_voice_id
         for piece in split_text(turn.text_en, MAX_TTS_INPUT_CHARS):
+            jobs.append((voice_id, piece))
+    semaphore = asyncio.Semaphore(TTS_CONCURRENCY)
+
+    async def synth(voice_id: str, piece: str) -> bytes:
+        async with semaphore:
             response = await client.audio.speech.complete_async(
                 model=TTS_MODEL,
                 input=piece,
                 voice_id=voice_id,
                 response_format="mp3",
             )
-            buffer += base64.b64decode(response.audio_data)
-            if len(buffer) >= MAX_PART_MP3_BYTES:
-                await flush()
+        return base64.b64decode(response.audio_data)
+
+    synthesized = await asyncio.gather(*[synth(voice_id, piece) for voice_id, piece in jobs])
+    for piece_bytes in synthesized:
+        buffer += piece_bytes
+        if len(buffer) >= MAX_PART_MP3_BYTES:
+            await flush()
     await flush()
     return ChunkResult(
         chunk_index=chunk_index,
