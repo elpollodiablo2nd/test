@@ -256,7 +256,7 @@
             <p class="dim"><b>elspot</b> forecasts Danish day-ahead electricity prices — pick <b>DK2 · EAST</b> (default) or <b>DK1 · WEST</b> in the RUN card (remembered). Everything runs <b>on your device</b>: no API key, no server.</p>
             <p><b>What Timestral is:</b> <a href="https://mistral.ai/news/timestral/">Timestral</a> is Mistral AI's open time-series <b>foundation model</b> — a small patch-transformer that reads the past of a series (here: up to 768 hourly prices) and predicts every future hour at once as <b>21 quantiles</b>, i.e. a full uncertainty curve, not just a point estimate. We use it <b>zero-shot</b> — never retrained — and only feed it context + covariates. In the Android app it runs fully offline as an ONNX graph on the phone CPU (~1–5 s): the <b>5M</b> checkpoint is bundled in the APK, the <b>28M</b> (default, more accurate) is downloaded once from this page and then kept in the app cache. A plain browser has no ONNX runtime, so RUN TIMESTRAL there just explains this.</p>
             <p><b>Data:</b> prices load automatically — live from Energinet (retries + Retry-After); if the network blocks it, the <b>Pages snapshot</b> (CI-refreshed every 30 min, Nord Pool fallback), then the local cache (freshest wins), then the snapshot bundled in the APK. The banner always names the source; <b>LOAD PRICES</b> forces a live retry. With <b>INCL. FEES+VAT</b> ticked, prices include the mandatory fees — Energinet transmission + system tariff + elafgift, the DSO Nettarif C of your zone (N1 for DK2, TREFOR for DK1; seasonal changes automatic via ValidFrom/ValidTo) — plus 25% VAT: what you actually pay per kWh.</p>
-            <p><b>A run:</b> in the Android app, RUN TIMESTRAL happens automatically at launch once prices are loaded (and you can re-run any time). It feeds the price history plus <b>covariates</b> to the model: weather at your zone (Open-Meteo), <b>DE/SE3 day-ahead prices</b> — the strongest signal (full-year backtest h24 MAE 16.5% → <b>4.0%</b>) — N-German weather, and hour-of-day/weekday encodings. DE/SE3 prices are published only to ~+36h; beyond that the app fills them with a small on-device <b>ridge forecast</b> (N-German weather + calendar, trained on published hours at run time), which cut day 3–7 error from 32–45% to <b>24–28%</b>. Output: the orange dashed <b>median</b> with a red <b>q10–q90 band</b>, recalibrated on-device from past forecast errors (conformal band width; day-1 level-bias correction) — on the first RUN the app re-runs the last ~10 days on-device to seed this immediately, then it updates itself daily. Horizons: <b>24–168h (7 days)</b>. The chart starts at the current hour (NOW): green = published day-ahead ahead of now, then the forecast; drag left to peek at the last 24 h of actuals, where the faint purple past-median trace of earlier forecasts is drawn on top; the cream dashed <b>baseline</b> is the naive reference "tomorrow repeats today's hourly pattern", shown so you can see what the AI adds. Zoom the chart with the <b>+ / − / 1×</b> buttons next to the zone picker, by pinching, or by dragging sideways — labels grow and re-step (down to 1h) as you zoom; tap a point for exact values. The green shaded <b>EV window</b> is the cheapest contiguous 4/6/8h charge run from now; the grid below lists every hour in kr/kWh with its q10–q90 range.</p>
+            <p><b>A run:</b> in the Android app, RUN TIMESTRAL happens automatically at launch once prices are loaded (and you can re-run any time). It feeds the price history plus <b>covariates</b> to the model: weather at your zone (Open-Meteo), <b>DE/SE3 day-ahead prices</b> — the strongest signal (full-year backtest h24 MAE 16.5% → <b>4.0%</b>) — N-German weather, and hour-of-day/weekday encodings. DE/SE3 prices are published only to ~+36h; beyond that the app fills them with a small on-device <b>ridge forecast</b> (N-German weather + calendar, trained on published hours at run time), which cut day 3–7 error from 32–45% to <b>24–28%</b>. Output: the orange dashed <b>median</b> with a red <b>q10–q90 band</b>, recalibrated on-device from past forecast errors (conformal band width; day-1 level-bias correction) — on the first RUN the app re-runs the last ~10 days on-device to seed this immediately, then it updates itself daily. Horizons: <b>24–168h (7 days)</b>. The chart starts at the current hour (NOW): green = published day-ahead ahead of now, then the forecast. The <b>purple line</b> is Timestral's own past medians against what actually happened &mdash; every RUN also re-runs the model from the current hour, so the line always spans the full green region (drag left to peek at the last 24 h of actuals); the cream dashed <b>baseline</b> is the naive reference "tomorrow repeats today's hourly pattern", shown so you can see what the AI adds. Zoom the chart with the <b>+ / − / 1×</b> buttons next to the zone picker, by pinching, or by dragging sideways — labels grow and re-step (down to 1h) as you zoom; tap a point for exact values. The green shaded <b>EV window</b> is the cheapest contiguous 4/6/8h charge run from now; the grid below lists every hour in kr/kWh with its q10–q90 range.</p>
             <p><b>Accuracy</b> (DK2 backtests, MAE as % of mean price): full-year 28M: h24 <b>4.0%</b>, h48 8.7%, h72 12.3%; 7-month 7-day run with the ridge fill: day1 6.3% → day2 16.0% → day3 27.7% → day7 26.9% (naive baseline 28–51%). For reference, published competitors land at ~19–25% (elforbrug.nu) and 15–22% (elpriser.dk; their day-1 is scored pre-auction) from day 1. The largest remaining errors are wind-gust hours beyond +36h. Negative prices (92% of them occur in hours with wind >15 m/s) are forecastable — the ONNX export is not clamped at 0.</p>
             <p class="dim">Sources: prices &amp; fees — <a href="https://www.energidataservice.dk/tso-electricity/DayAheadPrices">Energi Data Service (Energinet)</a>, DayAheadPrices (day-ahead, published daily ~13:00 CET) + DatahubPricelist (Energinet GLN 5790000432752; N1 5790001089030 DK2; TREFOR 5790000392261 DK1); weather — <a href="https://open-meteo.com/">Open-Meteo</a>; model — <a href="https://docs.mistral.ai/models/timestral-1-0-28m">Mistral Timestral 1.0</a>, ONNX-exported and bundled in <b>elspot-dk2-android/</b>; snapshots refreshed every 30 min by a GitHub Actions workflow. Full docs: <a href="README.md">README.md</a>.</p>
             <p id="weatherLine" class="dim" style="margin-top:0.6rem"></p>
@@ -505,14 +505,13 @@
         // past forecast medians whose hour already has an actual price (accuracy trace + MAE stat);
         // uses medD (the calibrated median actually displayed) when present, else raw med
         function pastForecastSeries(preds, actMap, fromMs, toMs, nowMs) {
-            var out = [];
+            var byT = {};
             (preds || []).forEach(function (p) {
                 if (p.t < fromMs || p.t > toMs) return;
                 if (p.t < nowMs) { var a = actMap[p.t]; if (a == null || !isFinite(a)) return; } // past hours need the actual
-                out.push({ t: p.t, v: p.medD != null ? p.medD : p.med, lo: p.q10, hi: p.q90 });
+                byT[p.t] = { t: p.t, v: p.medD != null ? p.medD : p.med, lo: p.q10, hi: p.q90 }; // one point per hour, newest run wins
             });
-            out.sort(function (a, b) { return a.t - b.t; });
-            return out;
+            return Object.keys(byT).map(function (k) { return byT[k]; }).sort(function (a, b) { return a.t - b.t; });
         }
         // forecast accuracy: MAE% of displayed medians vs actuals, for preds with h < maxH (null if none)
         function fcMaePct(preds, actMap, maxH) {
@@ -1614,7 +1613,12 @@
         }
 
         function savePreds(preds) {
-            try { localStorage.setItem("elspot_preds", JSON.stringify(preds.slice(-24 * 14))); } catch (e) {}
+            try {
+                var byT = {};
+                (preds || []).forEach(function (p) { byT[p.t] = p; }); // one entry per hour, newest run wins
+                var arr = Object.keys(byT).map(function (k) { return byT[k]; }).sort(function (a, b) { return a.t - b.t; });
+                localStorage.setItem("elspot_preds", JSON.stringify(arr.slice(-24 * 14)));
+            } catch (e) {}
         }
 
         // conformal k per horizon bucket from stored raw predictions vs actuals
@@ -1675,6 +1679,30 @@
             return chain.then(function () { savePreds(preds); return origins.length; });
         }
 
+        // One extra inference per RUN with the context cut at NOW (origin = current hour): its 72h of
+        // stored medians always cover the whole green published region now..lastUtc, so the purple
+        // past-median trace runs as long as the green line does. Best-effort: on failure, no backfill.
+        function verifyRunAtNow(env) {
+            var nowMsRun = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+            var idx = 0;
+            while (idx < state.history.length && state.history[idx].utc.getTime() < nowMsRun) idx++;
+            if (idx < ONNX_T || idx >= state.history.length) return Promise.resolve([]);
+            var inputs = buildOnnxInputs(state.history.slice(0, idx), env.weatherMap.dk, state.neighborMap, env.weatherMap.de);
+            return env.session.run({
+                context: new ort.Tensor("float32", inputs.context, [1, 1, ONNX_T]),
+                known_covariates: new ort.Tensor("float32", inputs.known, [1, ONNX_C, ONNX_T + ONNX_H])
+            }).then(function (out) {
+                var q = out.quantiles.data, last = state.history[idx - 1].utc, vp = [];
+                for (var j = 0; j < 72; j++) {
+                    var t = new Date(last.getTime() + (j + 1) * HOUR_MS);
+                    vp.push({ h: j, t: t.getTime(), med: q[j * ONNX_Q + ONNX_MED_I],
+                              q10: q[j * ONNX_Q + ONNX_Q10_I], q90: q[j * ONNX_Q + ONNX_Q90_I],
+                              medD: q[j * ONNX_Q + ONNX_MED_I] });
+                }
+                return vp;
+            }).catch(function () { return []; });
+        }
+
         function runLocal() {
             if (state.running) return;
             if (!state.history.length) { feedback("No prices loaded yet — wait for LOAD PRICES (or the cached copy) first.", "wrong"); return; }
@@ -1698,7 +1726,9 @@
                 return env.session.run({
                     context: new ort.Tensor("float32", inputs.context, [1, 1, ONNX_T]),
                     known_covariates: new ort.Tensor("float32", inputs.known, [1, ONNX_C, ONNX_T + ONNX_H])
-                }).then(function (out) { return { out: out, nSeed: env.nSeed }; });
+                }).then(function (out) {
+                    return verifyRunAtNow(env).then(function (vpreds) { return { out: out, nSeed: env.nSeed, vpreds: vpreds }; });
+                });
             }).then(function (res) {
                 var out = res.out, nSeed = res.nSeed;
                 var q = out.quantiles.data;
@@ -1724,6 +1754,7 @@
                                  q10: q[i * ONNX_Q + ONNX_Q10_I], q90: q[i * ONNX_Q + ONNX_Q90_I],
                                  medD: med }); // RAW med/q10/q90 -> calibration; medD = displayed (calibrated) median
                 }
+                (res.vpreds || []).forEach(function (p) { preds.push(p); }); // now-origin run -> trace spans the whole green region
                 savePreds(preds);
                 state.forecast = forecast;
                 state.chartView = null;
