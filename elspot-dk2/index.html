@@ -198,7 +198,7 @@
         #chart .line-actual { stroke: #8CFF6B; stroke-width: 4; fill: none; }
         #chart .line-lag1 { stroke: var(--cream); stroke-width: 3; fill: none; stroke-dasharray: 10 8; opacity: 0.9; }
         #chart .line-fc { stroke: var(--m-orange); stroke-width: 5; fill: none; stroke-dasharray: 14 8; }
-        #chart .line-pastfc { stroke: #C792EA; stroke-width: 2; fill: none; stroke-dasharray: 2 6; opacity: 0.45; }
+        #chart .dot-pastfc { fill: #C792EA; opacity: 0.85; stroke: none; }
         #chart .band { fill: rgba(225, 5, 0, 0.30); stroke: none; }
 
         .legend { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 0.5rem; font-size: 1.05rem; color: var(--cream); }
@@ -1275,11 +1275,9 @@
                 s += '<polyline class="line-fc" points="' + fPts.map(function (p) { return X(p.t) + "," + Y(p.m); }).join(" ") + '"/>';
             }
             var pastFcVis = pastFc.filter(function (p) { return p.t >= x0; }); // clip to the visible window
-            if (pastFcVis.length) {
-                s += '<polyline class="line-pastfc" points="' + pastFcVis.map(function (p) {
-                    return X(p.t) + "," + Y(dispDkkMwh(p.v, p.t, tariffs, state.showFees));
-                }).join(" ") + '"/>';
-            }
+            pastFcVis.forEach(function (p) { // dots, not a line — clearly visible but not heavy
+                s += '<circle class="dot-pastfc" cx="' + X(p.t) + '" cy="' + Y(dispDkkMwh(p.v, p.t, tariffs, state.showFees)) + '" r="3.5"/>';
+            });
             s += '<line id="tipLine" y1="' + padT + '" y2="' + (H - padB) + '" stroke="rgba(255,250,235,0.75)" stroke-width="2" stroke-dasharray="4 4" style="display:none"/>' +
                  '<circle id="tipDot" r="6" fill="#FFFAEB" stroke="#000000" stroke-width="2" style="display:none"/>';
             svg.innerHTML = s;
