@@ -1053,11 +1053,25 @@
         // fetch()-compatible GET: { ok, status, headers.get(), json() }
         // native first (no CORS, real HTTP statuses); if the native call itself fails, retry via
         // fetch; if both fail, the error carries BOTH messages for debugging.
+        function withTimeout(promise, ms, label) { // hard cap so a hung socket can never stall the fallback chain
+            return new Promise(function (resolve, reject) {
+                var t = setTimeout(function () { reject(new Error((label || "request") + " timed out after " + Math.round(ms / 1000) + "s")); }, ms);
+                promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+            });
+        }
+        function fetchTimeout(url, ms) {
+            var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            var p = fetch(url, ctl ? { signal: ctl.signal } : undefined);
+            if (ctl) setTimeout(function () { try { ctl.abort(); } catch (e) {} }, ms);
+            return p;
+        }
+
         function apiGet(url) {
             var nh = nativeHttp();
+            var host = String(url).replace(/^https?:\/\//, "").split("/")[0];
             if (nh) {
-                return nh.get({ url: url, headers: { "Accept": "application/json", "User-Agent": BROWSER_UA },
-                                connectTimeout: 20000, readTimeout: 90000 }).then(function (r) {
+                return withTimeout(nh.get({ url: url, headers: { "Accept": "application/json", "User-Agent": BROWSER_UA },
+                                connectTimeout: 15000, readTimeout: 30000 }), 30000, host).then(function (r) {
                     var hdrs = r.headers || {};
                     return {
                         ok: r.status >= 200 && r.status < 300,
@@ -1066,12 +1080,12 @@
                         json: function () { return Promise.resolve(typeof r.data === "string" ? JSON.parse(r.data) : r.data); }
                     };
                 }).catch(function (nerr) {
-                    return fetch(url).catch(function (ferr) {
+                    return fetchTimeout(url, 20000).catch(function (ferr) {
                         throw new Error("native[" + (nerr && nerr.message ? nerr.message : String(nerr)) + "] fetch[" + ferr.message + "]");
                     });
                 });
             }
-            return fetch(url);
+            return fetchTimeout(url, 30000);
         }
         // one-line runtime debug info for network failure banners
         function debugInfo() {
@@ -1440,7 +1454,7 @@
                     .finally(function () { setBusy(false); });
             }
             feedback("Fetching " + state.zone + " prices from Energinet (35 days" + (nativeHttp() ? ", native HTTP" : "") + ")…", "correct");
-            return fetchPrices(35).then(function (points) {
+            return withTimeout(fetchPrices(35), 90000, "Energinet").then(function (points) {
                 markLive(true);
                 applyHistory(points, "Loaded " + points.length + " hourly " + state.zone + " prices live from Energinet" + (nativeHttp() ? " (native HTTP)" : "") + ", last " +
                     dkLabel(points[points.length - 1].utc) + " (DK).");
