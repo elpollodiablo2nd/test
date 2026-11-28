@@ -45,3 +45,20 @@ Notes:
 - Preset voices: see the Voxtral 3 voice table in the Mistral docs (`/studio/audio/text-to-speech/voices`).
 
 Tests: `apps/worker/tests/test_podcast_fr_en_voxtral.py` (unit + mocked end-to-end via `create_test_worker`).
+
+## Storing transcripts in a Mistral library
+
+`podcast-library-upload` (same deployment) fetches transcript files from a git branch
+(raw.githubusercontent.com) and uploads them to a Mistral document library:
+
+```python
+execute_workflow(workflow_identifier="podcast-library-upload", deployment_name="hn-tech-digest", input={
+  "library_id": "<library-uuid>",
+  "git_branch": "vibe/podcast-voxtral-75b01f",
+  "git_dir": "podcast-fr-en-voxtral-output/thomas-baigneres-olvid-concurrencer-whatsapp-san-493ac394",
+  "filenames": ["transcript-en.md", "transcript-fr.md"],
+  "name_prefix": "olvid-baigneres-"
+})
+```
+
+Tests: `apps/worker/tests/test_podcast_library_upload.py`.
