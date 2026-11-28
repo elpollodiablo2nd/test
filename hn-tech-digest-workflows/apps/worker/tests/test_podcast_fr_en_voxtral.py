@@ -361,3 +361,29 @@ async def test_workflow_dry_run_skips_email(temporal_env) -> None:
         assert result["transcript_git_path"] is None
         assert result["part_count"] == 1
         assert result["parts"][0]["git_path"] is None
+
+
+async def test_workflow_transcript_only_skips_tts(temporal_env) -> None:
+    async with create_test_worker(
+        temporal_env,
+        workflows=[PodcastFrEnVoxtralWorkflow],
+        activities=[
+            mock_resolve_episode_audio,
+            mock_transcribe_episode,
+            mock_assign_speaker_roles,
+            mock_translate_transcript,
+            mock_deliver_transcript,
+        ],
+    ):
+        handle = await temporal_env.client.start_workflow(
+            "podcast-fr-en-voxtral",
+            {"transcript_only": True, "delivery": "git", "dry_run": False},
+            id="test-podcast-voxtral-transcript-only",
+            task_queue="test-task-queue",
+            execution_timeout=WORKFLOW_EXECUTION_TIMEOUT,
+        )
+        result = await asyncio.wait_for(handle.result(), timeout=45)
+        assert result["part_count"] == 0
+        assert result["parts"] == []
+        assert result["transcript_git_path"].endswith("transcript-en.md")
+        assert result["turn_count"] == 3

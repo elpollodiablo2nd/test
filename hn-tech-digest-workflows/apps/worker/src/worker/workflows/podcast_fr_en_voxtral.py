@@ -95,6 +95,7 @@ class PodcastVoxtralInput(pydantic.BaseModel):
     git_repo: str = "test"
     git_branch: str = "vibe/podcast-voxtral-75b01f"
     git_output_dir: str = "podcast-fr-en-voxtral-output"
+    transcript_only: bool = False
     max_segments: int = 0
     dry_run: bool = False
 
@@ -963,26 +964,27 @@ class PodcastFrEnVoxtralWorkflow:
         base = slugify(episode.title)
         out_dir = f"{input.git_output_dir}/{base}-{workflows.workflow.uuid4().hex[:8]}"
         parts: list[PartInfo] = []
-        total = len(chunks)
-        for index, chunk in enumerate(chunks, start=1):
-            result = await synthesize_and_deliver_chunk(
-                chunk,
-                index,
-                total,
-                input.recipient,
-                subject,
-                episode.title,
-                base,
-                input.host_voice_id,
-                input.guest_voice_id,
-                input.delivery,
-                input.git_owner,
-                input.git_repo,
-                input.git_branch,
-                out_dir,
-                input.dry_run,
-            )
-            parts.extend(result.parts)
+        if not input.transcript_only:
+            total = len(chunks)
+            for index, chunk in enumerate(chunks, start=1):
+                result = await synthesize_and_deliver_chunk(
+                    chunk,
+                    index,
+                    total,
+                    input.recipient,
+                    subject,
+                    episode.title,
+                    base,
+                    input.host_voice_id,
+                    input.guest_voice_id,
+                    input.delivery,
+                    input.git_owner,
+                    input.git_repo,
+                    input.git_branch,
+                    out_dir,
+                    input.dry_run,
+                )
+                parts.extend(result.parts)
         delivered: dict = {}
         if not input.dry_run:
             delivered = await deliver_transcript(
