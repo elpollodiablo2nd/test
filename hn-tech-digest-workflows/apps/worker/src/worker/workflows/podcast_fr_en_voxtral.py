@@ -414,7 +414,8 @@ Rules:
 @workflows.activity(
     name="podcast-resolve-episode-audio",
     start_to_close_timeout=timedelta(seconds=120),
-    retry_policy_max_attempts=3,
+    retry_policy_max_attempts=6,
+    retry_policy_backoff_coefficient=2.0,
 )
 async def resolve_episode_audio(episode_page_url: str) -> PodcastEpisode:
     import httpx
@@ -502,7 +503,8 @@ async def download_episode_audio(audio_url: str) -> bytes:
 @workflows.activity(
     name="podcast-transcribe-episode",
     start_to_close_timeout=timedelta(seconds=1800),
-    retry_policy_max_attempts=2,
+    retry_policy_max_attempts=5,
+    retry_policy_backoff_coefficient=2.0,
 )
 async def transcribe_episode(episode: PodcastEpisode) -> list[Segment]:
     client = get_mistral_client()
@@ -545,7 +547,8 @@ async def transcribe_episode(episode: PodcastEpisode) -> list[Segment]:
 @workflows.activity(
     name="podcast-assign-speaker-roles",
     start_to_close_timeout=timedelta(seconds=240),
-    retry_policy_max_attempts=3,
+    retry_policy_max_attempts=6,
+    retry_policy_backoff_coefficient=2.0,
 )
 async def assign_speaker_roles(
     segments: list[Segment], episode_title: str
@@ -584,7 +587,8 @@ async def assign_speaker_roles(
 @workflows.activity(
     name="podcast-translate-transcript",
     start_to_close_timeout=timedelta(seconds=1800),
-    retry_policy_max_attempts=2,
+    retry_policy_max_attempts=5,
+    retry_policy_backoff_coefficient=2.0,
 )
 async def translate_transcript(
     segments: list[Segment], roles: RoleAssignment, episode_title: str
@@ -705,7 +709,8 @@ def _part_git_path(output_dir: str, base_filename: str, filename: str) -> str:
 @workflows.activity(
     name="podcast-synthesize-and-deliver-chunk",
     start_to_close_timeout=timedelta(seconds=3600),
-    retry_policy_max_attempts=2,
+    retry_policy_max_attempts=5,
+    retry_policy_backoff_coefficient=2.0,
 )
 async def synthesize_and_deliver_chunk(
     turns: list[Turn],
@@ -806,7 +811,8 @@ async def synthesize_and_deliver_chunk(
 @workflows.activity(
     name="podcast-deliver-transcript",
     start_to_close_timeout=timedelta(seconds=180),
-    retry_policy_max_attempts=2,
+    retry_policy_max_attempts=5,
+    retry_policy_backoff_coefficient=2.0,
 )
 async def deliver_transcript(
     recipient: str,
