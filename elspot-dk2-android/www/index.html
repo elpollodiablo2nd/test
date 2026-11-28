@@ -1686,11 +1686,18 @@
                 known_covariates: new ort.Tensor("float32", inputs.known, [1, ONNX_C, ONNX_T + ONNX_H])
             }).then(function (out) {
                 var q = out.quantiles.data, last = state.history[idx - 1].utc, vp = [];
+                // same calibration store the main RUN uses (preds with actuals only -> causal, no future data);
+                // medD = what a RUN would display for this hour, so the purple dots match the orange median
+                // (previously medD was the RAW median -> dots sat ~day-1-bias above the displayed median)
+                var cal = calibrationFactors();
                 for (var j = 0; j < 72; j++) {
                     var t = new Date(last.getTime() + (j + 1) * HOUR_MS);
+                    var hb = horizonBucket(j);
+                    var c = applyCalibration(q[j * ONNX_Q + ONNX_MED_I], q[j * ONNX_Q + ONNX_Q10_I], q[j * ONNX_Q + ONNX_Q90_I],
+                                             cal.k[hb], cal.bias[hb] || 0);
                     vp.push({ h: j, t: t.getTime(), med: q[j * ONNX_Q + ONNX_MED_I],
                               q10: q[j * ONNX_Q + ONNX_Q10_I], q90: q[j * ONNX_Q + ONNX_Q90_I],
-                              medD: q[j * ONNX_Q + ONNX_MED_I] });
+                              medD: c.med });
                 }
                 return vp;
             }).catch(function () { return []; });
