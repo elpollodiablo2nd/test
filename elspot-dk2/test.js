@@ -368,8 +368,19 @@ check("K_BUCKETS 24..168", Array.isArray(Core.K_BUCKETS) && Core.K_BUCKETS.join(
     const lastCtx = new Date(h0 + 799 * 3600e3);
     const fut = []; for (let i = 1; i <= 168; i++) fut.push(new Date(h0 + (799 + i) * 3600e3));
     const fill = Core.buildNeighborFill(nmap2, deWxAll, lastCtx.getTime(), fut);
-    check("buildNeighborFill keeps published hour", fill.DE[Core.utcHourKey(fut[0])] === undefined && fill.DE[Core.utcHourKey(fut[99])] === undefined); // h0+800..899h published in nmap2
-    check("buildNeighborFill fills unpublished future", isFinite(fill.DE[Core.utcHourKey(fut[167])]) && isFinite(fill.SE3[Core.utcHourKey(fut[167])]));
+    // published-at-origin (<= trainEnd+36h) wins; beyond +36h the map value must be IGNORED and ridge-filled (no future leak)
+    check("buildNeighborFill keeps published hour within +36h", fill.DE[Core.utcHourKey(fut[0])] === undefined); // h0+800 <= h0+799+36
+    check("buildNeighborFill fills beyond +36h even if in map", isFinite(fill.DE[Core.utcHourKey(fut[99])]) && isFinite(fill.DE[Core.utcHourKey(fut[167])]) && isFinite(fill.SE3[Core.utcHourKey(fut[167])]));
+    // causality: buildOnnxInputs must mask neighbour values beyond origin+36h
+    {
+        const nmapC = {};
+        for (let i = 0; i < 1000; i++) { const d = new Date(h0 + i * 3600e3); nmapC[Core.utcHourKey(d)] = [1000 + i, 350]; } // distinctive per-hour DE
+        const inpC = Core.buildOnnxInputs(hist, wmap, nmapC); // no deWxMap -> masked hours have no fill -> NaN
+        const colWithin = 768 + 32;  // hour h0+832 <= h0+799+36 -> published at origin -> used
+        const colBeyond = 768 + 132; // hour h0+932 >  h0+835   -> beyond +36h -> masked
+        check("buildOnnxInputs nb within +36h used", inpC.known[3 * 936 + colWithin] === 1832 && inpC.known[4 * 936 + colWithin] === 350);
+        check("buildOnnxInputs nb beyond +36h masked (no future leak)", isNaN(inpC.known[3 * 936 + colBeyond]) && isNaN(inpC.known[4 * 936 + colBeyond]));
+    }
     check("buildNeighborFill respects trainEnd", (function () { // hours after trainEnd must not be trained on: fill still works with only 700 rows
         const nm = {}; for (let i = 0; i < 700; i++) { const d = new Date(h0 + i * 3600e3); nm[Core.utcHourKey(d)] = [300, 350]; }
         const f2 = Core.buildNeighborFill(nm, deWxAll, new Date(h0 + 699 * 3600e3).getTime(), fut);
