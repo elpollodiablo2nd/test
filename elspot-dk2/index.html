@@ -1324,9 +1324,9 @@
         function renderAll() {
             document.getElementById("chartTitle").textContent =
                 "PRICE CHART · " + state.zone + " " + zoneConfig(state.zone).label + " · KR/KWH" + (state.showFees ? " · INCL. FEES+VAT" : " · SPOT ONLY");
-            renderStats();
-            renderChart();
-            renderHours();
+            [["stats", renderStats], ["chart", renderChart], ["hours", renderHours]].forEach(function (part) {
+                try { part[1](); } catch (e) { feedback("render " + part[0] + " failed: " + e.message, "wrong"); }
+            });
         }
 
         function fetchTariffRecords(gln, notes, attempt) {
@@ -1387,10 +1387,10 @@
                     points.map(function (p) { return [p.utc.toISOString(), p.price]; })));
                 localStorage.setItem("elspot_history_at_" + state.zone, new Date().toISOString());
             } catch (e) {}
-            renderAll();
             var lastUtc = points[points.length - 1].utc.getTime();
             var stale = lastUtc < Date.now() ? " — data ends " + dkShort(dkLabel(points[points.length - 1].utc)) + " DK, nothing published ahead" : "";
-            feedback(sourceMsg + stale, "correct");
+            feedback(sourceMsg + stale, "correct"); // banner first: a render crash must not hide the loaded prices
+            renderAll();
         }
 
         function markLive(ok) {
@@ -1813,6 +1813,9 @@
         }
 
         function init() {
+            window.addEventListener("error", function (ev) {
+                try { feedback("JS error: " + ev.message + " @" + (ev.filename || "").split("/").pop() + ":" + ev.lineno, "wrong"); } catch (e) {}
+            });
             document.getElementById("aboutBtn").addEventListener("click", function () {
                 var panel = document.getElementById("aboutPanel");
                 panel.hidden = !panel.hidden;
