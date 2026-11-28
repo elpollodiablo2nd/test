@@ -1185,6 +1185,7 @@
             history.forEach(function (p) { histMapC[p.utc.getTime()] = p.price; });
             var pastFc = pastForecastSeries(loadPreds(), histMapC, x0f, x1f);
             var inView = function (t) { return t >= x0 - HOUR_MS && t <= x1 + HOUR_MS; };
+            var vis = function (t) { return t >= x0 && t <= x1; }; // hard clip for drawn polylines
             var vis = series.filter(function (e) { return inView(e.t); });
             var allVals = (vis.length ? vis : series).map(function (e) { return e.v; });
             var lag1 = history.length ? lag1Forecast(history, Math.max(HOURS_PER_DAY, fcLen)) : [];
@@ -1225,9 +1226,11 @@
                      '<text class="axis" x="' + X(t) + '" y="' + (H - padB + Math.round(axisPx * 0.7)) + '" text-anchor="middle">' + dl2.line + '</text>' +
                      '<text class="axis" x="' + X(t) + '" y="' + (H - padB + Math.round(axisPx * 1.65)) + '" text-anchor="middle">' + dl.slice(11, 16) + "</text>";
             }
-            s += '<line class="now" x1="' + X(nowMs) + '" y1="' + padT + '" x2="' + X(nowMs) + '" y2="' + (H - padB) + '"/>' +
-                 '<text class="axis" x="' + X(nowMs) + '" y="' + (padT + Math.round(axisPx * 0.5)) + '" text-anchor="middle">NOW</text>';
-            var pub = series.filter(function (e) { return e.kind === "pub"; });
+            if (nowMs >= x0 && nowMs <= x1) {
+                s += '<line class="now" x1="' + X(nowMs) + '" y1="' + padT + '" x2="' + X(nowMs) + '" y2="' + (H - padB) + '"/>' +
+                     '<text class="axis" x="' + X(nowMs) + '" y="' + (padT + Math.round(axisPx * 0.5)) + '" text-anchor="middle">NOW</text>';
+            }
+            var pub = series.filter(function (e) { return e.kind === "pub" && vis(e.t); });
             if (pub.length) {
                 s += '<polyline class="line-actual" points="' + pub.map(function (p) { return X(p.t) + "," + Y(p.v); }).join(" ") + '"/>';
             }
@@ -1235,14 +1238,16 @@
                 var t = lastUtc + (i + 1) * HOUR_MS;
                 return { t: t, v: dispDkkMwh(val, t, tariffs, state.showFees) };
             });
+            lag1Tip = lag1Tip.filter(function (p) { return vis(p.t); });
             if (lag1Tip.length) {
                 s += '<polyline class="line-lag1" points="' + lag1Tip.map(function (p) { return X(p.t) + "," + Y(p.v); }).join(" ") + '"/>';
             }
             var evH = parseInt(document.getElementById("evHours").value, 10) || 6;
             var bw = series.length ? bestWindowEntries(series.filter(function (e) { return e.t >= nowMs; }), evH) : null;
-            if (bw) {
-                s += '<rect class="ev-window" x="' + X(bw.startT) + '" y="' + padT + '" width="' + Math.max(4, X(bw.endT) - X(bw.startT)) + '" height="' + (H - padT - padB) + '"/>' +
-                     '<text class="axis" x="' + ((X(bw.startT) + X(bw.endT)) / 2) + '" y="' + (padT + Math.round(axisPx * 0.5)) + '" text-anchor="middle">EV</text>';
+            if (bw && bw.endT > x0 && bw.startT < x1) { // clip EV rect to the visible window
+                var evX0 = Math.max(padL, X(bw.startT)), evX1 = Math.min(W - padR, X(bw.endT));
+                s += '<rect class="ev-window" x="' + evX0 + '" y="' + padT + '" width="' + Math.max(4, evX1 - evX0) + '" height="' + (H - padT - padB) + '"/>' +
+                     '<text class="axis" x="' + ((evX0 + evX1) / 2) + '" y="' + (padT + Math.round(axisPx * 0.5)) + '" text-anchor="middle">EV</text>';
             }
             if (fc) {
                 var fPts = fc.map(function (f) {
@@ -1252,6 +1257,7 @@
                              lo: dispDkkMwh(f.q10, t, tariffs, state.showFees),
                              hi: dispDkkMwh(f.q90, t, tariffs, state.showFees) };
                 });
+                fPts = fPts.filter(function (p) { return vis(p.t); });
                 var band = fPts.map(function (p) { return X(p.t) + "," + Y(p.hi); }).join(" ") + " " +
                     fPts.slice().reverse().map(function (p) { return X(p.t) + "," + Y(p.lo); }).join(" ");
                 s += '<polygon class="band" points="' + band + '"/>';
