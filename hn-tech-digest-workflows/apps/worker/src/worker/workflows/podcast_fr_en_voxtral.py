@@ -74,7 +74,7 @@ async def retry_api_call(fn, attempts: int = API_RETRY_ATTEMPTS):
                 raise
             await asyncio.sleep(min(delay, API_RETRY_MAX_DELAY_S))
             delay *= 2
-ROLE_SAMPLE_SEGMENTS = 24
+ROLE_SAMPLE_PER_LABEL = 8
 CONTEXT_BIAS = [
     "Olvid",
     "Thomas Baignères",
@@ -134,6 +134,7 @@ class RoleAssignment(pydantic.BaseModel):
     mapping: dict[str, str]
     host_name: str
     guest_name: str
+    segment_counts: dict[str, int] = pydantic.Field(default_factory=dict)
 
 
 class Turn(pydantic.BaseModel):
@@ -192,6 +193,7 @@ class PodcastVoxtralResult(pydantic.BaseModel):
     host_name: str
     guest_name: str
     speaker_mapping: dict[str, str]
+    speaker_segment_counts: dict[str, int] = pydantic.Field(default_factory=dict)
     part_count: int
     parts: list[PartInfo]
     dropped_duplicate_turns: int = 0
@@ -471,9 +473,11 @@ def build_markdown(turns: list[Turn], roles: RoleAssignment, episode_title: str,
 ROLE_SYSTEM_PROMPT = """You are labeling speakers in a diarized podcast transcript.
 
 The episode is an interview: one host (the interviewer) and one guest (the person being interviewed).
-Given the episode title and the first transcript segments with their speaker labels, decide which
+Given the episode title and sample transcript segments for EACH speaker label, decide which
 speaker label is the host and which is the guest. The host usually introduces the show and the guest
-and asks the questions.
+and asks the questions (short utterances); the guest gives long answers. A label may first appear
+late in the episode (chunked diarization), so judge every label from its own samples, not just the
+first ones.
 
 Return the RoleAssignment JSON exactly as structured:
 - mapping: every speaker label you saw, mapped to "host" or "guest"
@@ -704,6 +708,24 @@ def stitch_chunk_segments(
         if ra != rb:
             parent[rb] = ra
 
+    def match_labels(
+        prev_tail: list[Segment], curr_head: list[Segment], max_dt: float, min_ratio: float
+    ) -> list[tuple[str, str]]:
+        pairs = []
+        for a in prev_tail:
+            best: Segment | None = None
+            best_score = 0.0
+            for b in curr_head:
+                if abs(a.start - b.start) > max_dt:
+                    continue
+                score = SequenceMatcher(None, a.text[:200], b.text[:200]).ratio()
+                if score > best_score:
+                    best_score = score
+                    best = b
+            if best is not None and best_score >= min_ratio:
+                pairs.append((a.speaker, best.speaker))
+        return pairs
+
     merged: list[Segment] = []
     prev_segs: list[Segment] = []
     for i, (offset, segs) in enumerate(chunk_results):
@@ -711,18 +733,25 @@ def stitch_chunk_segments(
             boundary = offset
             prev_tail = [s for s in prev_segs if s.start >= boundary - 5.0]
             curr_head = [s for s in segs if s.start < boundary + overlap_s]
-            for a in prev_tail:
-                best: Segment | None = None
-                best_score = 0.0
-                for b in curr_head:
-                    if abs(a.start - b.start) > 15.0:
-                        continue
-                    score = SequenceMatcher(None, a.text[:200], b.text[:200]).ratio()
-                    if score > best_score:
-                        best_score = score
-                        best = b
-                if best is not None and best_score >= 0.4:
-                    union(a.speaker, best.speaker)
+            # two passes: strict, then relaxed, so drifted overlap transcriptions still union
+            for max_dt, min_ratio in ((15.0, 0.4), (30.0, 0.25)):
+                for a_label, b_label in match_labels(prev_tail, curr_head, max_dt, min_ratio):
+                    union(a_label, b_label)
+            # fallback: pair labels by first appearance in the overlap when counts match
+            prev_labels = sorted({s.speaker for s in prev_tail})
+            curr_labels = sorted({s.speaker for s in curr_head})
+            if prev_labels and len(prev_labels) == len(curr_labels):
+                prev_order = []
+                for s in sorted(prev_tail, key=lambda s: s.start):
+                    if s.speaker not in prev_order:
+                        prev_order.append(s.speaker)
+                curr_order = []
+                for s in sorted(curr_head, key=lambda s: s.start):
+                    if s.speaker not in curr_order:
+                        curr_order.append(s.speaker)
+                for a_label, b_label in zip(prev_order, curr_order):
+                    if find(a_label) != find(b_label):
+                        union(a_label, b_label)
             # keep the earlier chunk's copy of the overlap; drop the current chunk's head
             merged.extend(s for s in prev_segs if s.start < boundary + overlap_s)
             segs = [s for s in segs if s.start >= boundary + overlap_s]
@@ -806,6 +835,19 @@ async def transcribe_episode(episode: PodcastEpisode) -> list[Segment]:
     return segments
 
 
+def build_role_sample_listing(segments: list[Segment]) -> str:
+    """First ROLE_SAMPLE_PER_LABEL segments of EACH speaker label, so late-appearing
+    labels (from chunked diarization) are also judged from their own samples."""
+    by_label: dict[str, list[Segment]] = {}
+    for s in segments:
+        by_label.setdefault(s.speaker, []).append(s)
+    lines = []
+    for label in sorted(by_label):
+        for s in by_label[label][:ROLE_SAMPLE_PER_LABEL]:
+            lines.append(f"{s.speaker} @{s.start:.0f}s: {s.text[:220]}")
+    return "\n".join(lines)
+
+
 @workflows.activity(
     name="podcast-assign-speaker-roles",
     start_to_close_timeout=timedelta(seconds=240),
@@ -815,10 +857,7 @@ async def transcribe_episode(episode: PodcastEpisode) -> list[Segment]:
 async def assign_speaker_roles(
     segments: list[Segment], episode_title: str
 ) -> RoleAssignment:
-    sample = segments[:ROLE_SAMPLE_SEGMENTS]
-    listing = "\n".join(
-        f"{s.speaker} @{s.start:.0f}s: {s.text[:220]}" for s in sample
-    )
+    listing = build_role_sample_listing(segments)
     speakers = sorted({s.speaker for s in segments})
     request = ChatCompletionRequest(
         model=CHAT_MODEL,
@@ -827,7 +866,7 @@ async def assign_speaker_roles(
             UserMessage(
                 content=(
                     f"Episode title: {episode_title}\n\n"
-                    f"First segments:\n{listing}\n\n"
+                    f"Sample segments per speaker label:\n{listing}\n\n"
                     f"All speaker labels in the full transcript: {', '.join(speakers)}"
                 )
             ),
@@ -843,6 +882,7 @@ async def assign_speaker_roles(
     for speaker in speakers:
         if roles.mapping.get(speaker) not in ("host", "guest"):
             roles.mapping[speaker] = "host" if speaker == speakers[0] else "guest"
+    roles.segment_counts = {label: sum(1 for s in segments if s.speaker == label) for label in speakers}
     return roles
 
 
@@ -1259,6 +1299,7 @@ class PodcastFrEnVoxtralWorkflow:
             host_name=roles.host_name,
             guest_name=roles.guest_name,
             speaker_mapping=roles.mapping,
+            speaker_segment_counts=roles.segment_counts,
             part_count=len(parts),
             parts=parts,
             transcript_en=transcript.markdown_en,

@@ -494,3 +494,48 @@ def test_stitch_chunk_segments_unions_labels_and_dedupes_overlap():
     assert by_text["Et ensuite, comment avez-vous lanc\u00e9 ?"] != by_text["Merci L\u00e9na, bonjour \u00e0 tous."]
     starts = [s.start for s in merged]
     assert starts == sorted(starts)
+
+
+def test_build_role_sample_listing_covers_every_label():
+    from worker.workflows.podcast_fr_en_voxtral import build_role_sample_listing
+
+    segs = []
+    for i in range(20):
+        segs.append(Segment(index=i, start=float(i), end=float(i + 1), speaker="speaker_1", text=f"host line {i}"))
+    for i in range(3):
+        segs.append(Segment(index=20 + i, start=100.0 + i, end=101.0 + i, speaker="speaker_3", text=f"late host line {i}"))
+    listing = build_role_sample_listing(segs)
+    assert "speaker_1 @0s: host line 0" in listing
+    assert "speaker_1 @7s" in listing  # max 8 per label
+    assert "speaker_1 @8s" not in listing
+    assert "speaker_3 @100s: late host line 0" in listing
+    assert listing.count("speaker_3") == 3
+
+
+def test_stitch_order_fallback_unions_unmatched_overlap_labels():
+    from worker.workflows.podcast_fr_en_voxtral import stitch_chunk_segments
+
+    def seg(start, end, speaker, text):
+        return Segment(index=0, start=start, end=end, speaker=speaker, text=text)
+
+    # overlap texts are completely different (ASR drifted), so text matching fails,
+    # but both chunks have the same two labels -> order-based fallback must union them
+    chunk_a = [
+        seg(0.0, 5.0, "c0:speaker_1", "Bonjour et bienvenue."),
+        seg(8.0, 12.0, "c0:speaker_2", "Merci L\u00e9na."),
+        seg(58.0, 62.0, "c0:speaker_1", "Chevauchement un."),
+        seg(59.0, 63.0, "c0:speaker_2", "Chevauchement deux."),
+    ]
+    chunk_b = [
+        seg(60.0, 63.0, "c1:speaker_1", "Texte totalement different transcription un."),
+        seg(61.0, 64.0, "c1:speaker_2", "Texte totalement different transcription deux."),
+        seg(70.0, 75.0, "c1:speaker_2", "Merci encore pour ce point."),
+        seg(76.0, 80.0, "c1:speaker_1", "Et ensuite, question suivante ?"),
+    ]
+    merged = stitch_chunk_segments([(0.0, chunk_a), (60.0, chunk_b)], overlap_s=2.0)
+    by_text = {s.text: s.speaker for s in merged}
+    # order fallback pairs first-appearing labels: c0:speaker_1 <-> c1:speaker_1, etc.
+    assert by_text["Bonjour et bienvenue."] == by_text["Et ensuite, question suivante ?"]
+    assert by_text["Merci L\u00e9na."] == by_text["Merci encore pour ce point."]
+    # host label and guest label must end up as two distinct global labels
+    assert len({s.speaker for s in merged}) == 2
