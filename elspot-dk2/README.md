@@ -229,6 +229,13 @@ quantiles (community tooling: `timestral-tune`, `timestral-ft`, `RINNECODER/time
   context + horizon. The page also shows a next-24h weather line under the chart.
 - **Baseline**: "tomorrow = today, same hour" (lag-1), scored against Timestral on a 7-day
   rolling-origin backtest — reported as MAE stats in both the workflow result and the HUD.
+- **On-device caching**: weather (`elspot_wx_<zone>`) and the last Timestral run
+  (`elspot_run_<zone>`, forecast + model/horizon) plus the past-median store (`elspot_preds`)
+  persist in `localStorage`. On reopen the cached run and dots render immediately (chart badge
+  `CACHED <time>`), then the auto-run refreshes under an `UPDATING…` badge. Weather is only
+  refetched when the cache is >1h old or no longer covers the ONNX window (768h ctx + 168h) —
+  changing the horizon/model never refetches it by itself; a fetch failure falls back to the
+  stale cache if it still covers the window.
 - Styled with the **Mistral pixel UI** skill (Press Start 2P / VT323, rainbow gradient, chunky
   borders, CRT scanlines); chart is an inline SVG with `shape-rendering: crispEdges`.
 

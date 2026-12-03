@@ -88,6 +88,47 @@ check("tipLines historic median line", (function () {
 check("modelCacheKey 5M bundled -> null", Core.modelCacheKey("5M") === null);
 check("modelCacheKey 28M parts -> cache URL", /28M\.h168\.ft1k\.onnx$/.test(Core.modelCacheKey("28M")));
 
+// weather/run cache: keys per zone, 1h freshness rule, coverage rule, localStorage roundtrip
+check("weather/run cache keys per zone", Core.weatherCacheKey("DK2") === "elspot_wx_DK2" && Core.runCacheKey("DK1") === "elspot_run_DK1");
+check("weatherIsFresh 1h rule", (function () {
+    const now = Date.parse("2026-12-03T12:00:00Z");
+    return Core.WEATHER_MAX_AGE_MS === 3600000
+        && Core.weatherIsFresh({ at: now - 3599e3 }, now) === true
+        && Core.weatherIsFresh({ at: now - 3600e3 }, now) === true
+        && Core.weatherIsFresh({ at: now - 3601e3 }, now) === false
+        && Core.weatherIsFresh({ at: now + 1000 }, now) === false   // future timestamp = not fresh
+        && Core.weatherIsFresh(null, now) === false;
+})());
+check("weatherCovers window rule", (function () {
+    const now = Date.parse("2026-12-03T12:00:00Z");
+    const mk = (loH, hiH) => ({ at: now, dk: {} , _lo: loH, _hi: hiH,
+        dk: (() => { const o = {}; for (let h = loH; h <= hiH; h++) { const d = new Date(now + h * 3600e3); o[d.toISOString().slice(0, 13) + ":00"] = [1, 2, 3]; } return o; })() });
+    const full = mk(-800, 200);   // covers 768 ctx + 168 h window
+    const short = mk(-100, 200);  // context not covered
+    const noFuture = mk(-800, 100); // horizon not covered
+    return Core.weatherCovers(full, now, 768, 168) === true
+        && Core.weatherCovers(short, now, 768, 168) === false
+        && Core.weatherCovers(noFuture, now, 768, 168) === false
+        && Core.weatherCovers(null, now, 768, 168) === false
+        && Core.weatherCovers({ at: now, dk: {} }, now, 768, 168) === false;
+})());
+check("weather/run cache roundtrip via localStorage", (function () {
+    const store = {};
+    globalThis.localStorage = {
+        getItem: k => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: k => { delete store[k]; }
+    };
+    Core.saveWeatherCache("DK2", { dk: { "2026-12-03T10:00": [1, 2, 3] }, de: {} });
+    const w = Core.loadWeatherCache("DK2");
+    const okW = w && w.at > 0 && w.dk["2026-12-03T10:00"][0] === 1;
+    Core.saveRunCache("DK2", { at: 123, modelSize: "28M", horizon: 48, forecast: [{ hour_utc: "x" }] });
+    const r = Core.loadRunCache("DK2");
+    const okR = r && r.modelSize === "28M" && r.horizon === 48 && r.forecast.length === 1;
+    delete globalThis.localStorage;
+    return okW && okR && Core.loadWeatherCache("DK2") === null; // without localStorage -> null, no throw
+})());
+
 // parseHourUtc treats naive timestamps as UTC
 check("parseHourUtc naive = UTC", Core.parseHourUtc("2026-11-20T22:00:00").toISOString() === "2026-11-20T22:00:00.000Z");
 
