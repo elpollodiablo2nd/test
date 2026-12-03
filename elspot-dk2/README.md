@@ -53,8 +53,10 @@ All prices are shown in **kr/kWh** — the source data is DKK/MWh, divided by 10
    25% VAT: all-in = (spot + fees) × 1.25. Untick for spot only. Tariffs are fetched live with
    retry, cached in `localStorage`, with built-in 2026 defaults as fallback.
 
-No retraining is involved: Timestral is zero-shot — the price history is the inference context
-(up to 32K steps), with hour-of-day/weekday passed as known-future covariates.
+The 5M checkpoint and the server workflow run Timestral **zero-shot** — the price history is the inference context
+(up to 32K steps), with covariates as known-future inputs. The app's default **28M on-device model is fine-tuned**
+("ft1k", served as the 4 parts in `../elspot-dk2-android/models/`, cache key `28M.h168.ft1k.onnx`) — same ONNX
+graph as the zero-shot export, only the weights differ; see "Fine-tuning" below for data, regime and numbers.
 
 ### Covariates, full-year backtest & error localization (DK2, Timestral-28M)
 
@@ -139,6 +141,7 @@ origin, since that is all that is published).
 | **elspot shipped (13 rows + ridge fill, ONNX v4)** | **6.31** | **15.95** | **27.65** | **24.41** | **26.12** | **28.26** | **26.87** |
 | elforbrug.nu (Spotprisprognose, 90-day repo backtest) | 18.7 | 25.0 | 25.0 | 24.4 | 25.4 | 24.5 | n/a (~130 h forecast) |
 | elpriser.dk (published 30 d, DK2 nmae) | 15.1* | 16.4 | 16.7 | 18.8 | 21.8 | 21.1 | 22.5 |
+| elspot **ft1k** (fine-tuned 28M parts, *different, spike-heavy window*: 35 origins 2026-06-14→12-01; raw v4 on the same origins: 33.97/32.01/32.52/32.88/32.06/37.52/34.52, naive 31.35…26.14) | 23.31 | 23.62 | 23.75 | 24.68 | 26.04 | 28.92 | 25.80 |
 
 \* elpriser.dk's day-1 is scored **pre-auction** (harder); ours uses the published DE/SE3 day-ahead. Windows differ
 (ours: 35 origins over 7 months; elforbrug.nu: 90 published forecasts over 90 days; elpriser.dk: their own published
@@ -217,13 +220,13 @@ quantiles (community tooling: `timestral-tune`, `timestral-ft`, `RINNECODER/time
   TREFOR El-net GLN `5790000392261` (Jutland) provides it for DK1. Records carry `ValidFrom`/`ValidTo` validity windows
   and `Price1..Price24` = local Danish hours 00–01 … 23–24 (flat charges set `Price1` only).
 - **Model**: the managed workflow deployment `dk2-elspot-forecast` (source: `elspot-dk2-workflows/` in
-  this repo) runs `TimestralForecaster.from_pretrained("mistralai/Timestral-<size>")` (open weights,
-  Modified MIT, CPU-only) on the hourly DKK/MWh series and forecasts `horizon_hours` steps ahead
-  (24/48/72 from the UI). Hour-of-day and
-  weekday are passed as categorical known-future covariates, and the **weather forecast** (wind speed,
-  temperature, solar radiation from [Open-Meteo](https://open-meteo.com/), keyless, for Zealand) as
-  numeric known-future covariates over context + horizon — weather drives both generation and prices
-  (`use_weather=false` disables it). The page also shows a next-24h weather line under the chart.
+  this repo) runs `TimestralForecaster.from_pretrained("mistralai/Timestral-<size>")` zero-shot (open weights,
+  Modified MIT, CPU-only) on the hourly DKK/MWh series. In the **Android app** the ONNX graph runs on-device
+  (5M bundled; 28M = fine-tuned "ft1k" parts downloaded once, cache key `28M.h168.ft1k.onnx`), context T=768,
+  horizon H=168 (UI slices 24–168h), 13 covariate rows (see "ONNX contract v4"); hour-of-day/weekday are
+  target-encoded outside the graph by `buildOnnxInputs`/`targetEncode`, weather (Open-Meteo, keyless) and
+  DE/SE3 day-ahead (published ≤ ~+36h, ridge-filled beyond) are numeric known-future covariates over
+  context + horizon. The page also shows a next-24h weather line under the chart.
 - **Baseline**: "tomorrow = today, same hour" (lag-1), scored against Timestral on a 7-day
   rolling-origin backtest — reported as MAE stats in both the workflow result and the HUD.
 - Styled with the **Mistral pixel UI** skill (Press Start 2P / VT323, rainbow gradient, chunky
@@ -241,6 +244,8 @@ cd elspot-dk2-workflows && uv run pytest apps/worker/tests   # workflow tests (m
 - `index.html` — the whole app (markup + CSS + JS, no dependencies besides Google Fonts)
 - `test.js` — Node tests for the pure chart/stat functions extracted from `index.html`
 - `.nojekyll` — disables Jekyll processing on GitHub Pages
+- `../elspot-dk2-android/` — Android (Capacitor) wrapper: ONNX model parts (`models/timestral-28m.part0..3`,
+  fine-tuned "ft1k"), `app-debug.apk`, `export_onnx.py`, wasm test + reference, launcher kit, build scripts
 
 ## Credits
 
