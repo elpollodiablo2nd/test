@@ -419,3 +419,78 @@ async def test_workflow_transcript_only_skips_tts(temporal_env) -> None:
         assert result["parts"] == []
         assert result["transcript_git_path"].endswith("transcript-en.md")
         assert result["turn_count"] == 3
+
+
+def _synthetic_mp3(n_frames: int) -> bytes:
+    # MPEG2 Layer III mono 22050 Hz 56 kbps: frame len 182 bytes, 576/22050 s per frame
+    frame = b"\xff\xf3\x70\xc0" + b"\x00" * 178
+    id3 = b"ID3\x04\x00\x00\x00\x00\x00\x23" + b"\x00" * 35
+    return id3 + frame * n_frames
+
+
+def test_mp3_frame_index_skips_id3_and_counts_frames():
+    from worker.workflows.podcast_fr_en_voxtral import mp3_frame_index
+
+    data = _synthetic_mp3(100)
+    frames = mp3_frame_index(data)
+    assert len(frames) == 100
+    assert frames[0][0] == 45  # after the 45-byte ID3v2 tag
+    assert frames[0][2] == 0.0
+    assert abs(frames[-1][3] - 100 * 576 / 22050) < 1e-6
+
+
+def test_plan_audio_chunks_frame_aligned_with_overlap():
+    from worker.workflows.podcast_fr_en_voxtral import mp3_frame_index, plan_audio_chunks
+
+    data = _synthetic_mp3(2000)  # ~52.2 s
+    frames = mp3_frame_index(data)
+    offsets = {f[0] for f in frames}
+    chunks = plan_audio_chunks(data, step_s=10.0, overlap_s=2.0)
+    assert len(chunks) >= 5
+    assert chunks[0][0] == 45 - 45 + frames[0][0] or chunks[0][0] in offsets
+    assert chunks[0][2] == 0.0
+    assert chunks[-1][1] == len(data)
+    for start_b, end_b, offset_s in chunks:
+        assert start_b in offsets and end_b in offsets or end_b == len(data)
+        assert 0.0 <= offset_s < 60.0
+    # strictly increasing starts, overlapping coverage
+    starts = [c[0] for c in chunks]
+    assert starts == sorted(starts) and len(set(starts)) == len(starts)
+    for i in range(len(chunks) - 1):
+        assert chunks[i][1] > chunks[i + 1][0]  # overlap region
+
+
+def test_plan_audio_chunks_short_file_single_chunk():
+    from worker.workflows.podcast_fr_en_voxtral import plan_audio_chunks
+
+    data = _synthetic_mp3(100)  # ~2.6 s
+    assert plan_audio_chunks(data, step_s=10.0, overlap_s=2.0) == [(0, len(data), 0.0)]
+    assert plan_audio_chunks(b"not an mp3", step_s=10.0, overlap_s=2.0) == []
+
+
+def test_stitch_chunk_segments_unions_labels_and_dedupes_overlap():
+    from worker.workflows.podcast_fr_en_voxtral import stitch_chunk_segments
+
+    def seg(start, end, speaker, text):
+        return Segment(index=0, start=start, end=end, speaker=speaker, text=text)
+
+    chunk_a = [
+        seg(0.0, 5.0, "c0:speaker_1", "Bonjour et bienvenue dans le podcast."),
+        seg(8.0, 12.0, "c0:speaker_2", "Merci L\u00e9na, bonjour \u00e0 tous."),
+        seg(58.0, 62.0, "c0:speaker_2", "Point de chevauchement entre les chunks."),
+    ]
+    # chunk B is diarized independently: its local speaker_1 is actually the guest
+    chunk_b = [
+        seg(60.0, 63.0, "c1:speaker_1", "Point de chevauchement entre les chunks."),
+        seg(65.0, 70.0, "c1:speaker_1", "Merci encore pour ce point."),
+        seg(75.0, 80.0, "c1:speaker_2", "Et ensuite, comment avez-vous lanc\u00e9 ?"),
+    ]
+    merged = stitch_chunk_segments([(0.0, chunk_a), (60.0, chunk_b)], overlap_s=2.0)
+    texts = [s.text for s in merged]
+    assert texts.count("Point de chevauchement entre les chunks.") == 1
+    by_text = {s.text: s.speaker for s in merged}
+    assert by_text["Bonjour et bienvenue dans le podcast."] == "speaker_1"
+    assert by_text["Merci L\u00e9na, bonjour \u00e0 tous."] == by_text["Merci encore pour ce point."]
+    assert by_text["Et ensuite, comment avez-vous lanc\u00e9 ?"] != by_text["Merci L\u00e9na, bonjour \u00e0 tous."]
+    starts = [s.start for s in merged]
+    assert starts == sorted(starts)

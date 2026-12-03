@@ -1,9 +1,11 @@
 import asyncio
 import base64
+import bisect
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import timedelta
+from difflib import SequenceMatcher
 from urllib.parse import urlparse
 
 import pydantic
@@ -49,6 +51,14 @@ TTS_CONCURRENCY = 4
 DEDUP_GRAM_WORDS = 30
 DEDUP_MIN_TURN_WORDS = 30
 DEDUP_MIN_MASKED_FRACTION = 0.7
+TRANSCRIBE_CHUNK_STEP_S = 720.0
+TRANSCRIBE_CHUNK_OVERLAP_S = 60.0
+TRANSCRIBE_CONCURRENCY = 4
+_MPEG_BITRATES = {
+    1: [None, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, None],
+    2: [None, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, None],
+}
+_MPEG_SAMPLERATES = {3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000]}
 API_RETRY_ATTEMPTS = 8
 API_RETRY_BASE_DELAY_S = 20.0
 API_RETRY_MAX_DELAY_S = 180.0
@@ -574,6 +584,160 @@ async def download_episode_audio(audio_url: str) -> bytes:
     )
 
 
+def _id3v2_size(buf: bytes, i: int) -> int:
+    return (
+        ((buf[i + 6] & 0x7F) << 21)
+        | ((buf[i + 7] & 0x7F) << 14)
+        | ((buf[i + 8] & 0x7F) << 7)
+        | (buf[i + 9] & 0x7F)
+    )
+
+
+def _parse_mpeg_frame(buf: bytes, i: int, n: int):
+    if i + 4 > n or buf[i] != 0xFF or (buf[i + 1] & 0xE0) != 0xE0:
+        return None
+    b1, b2 = buf[i + 1], buf[i + 2]
+    ver = (b1 >> 3) & 0x3
+    layer = (b1 >> 1) & 0x3
+    br_idx = (b2 >> 4) & 0xF
+    sr_idx = (b2 >> 2) & 0x3
+    pad = (b2 >> 1) & 0x1
+    if layer != 1 or br_idx in (0, 15) or sr_idx == 3:
+        return None
+    br = _MPEG_BITRATES[1 if ver == 3 else 2][br_idx] * 1000
+    sr = _MPEG_SAMPLERATES[ver][sr_idx]
+    flen = (144 * br // sr + pad) if ver == 3 else (72 * br // sr + pad)
+    samples = 1152 if ver == 3 else 576
+    return flen, samples, sr
+
+
+def mp3_frame_index(data: bytes) -> list[tuple[int, int, float, float]]:
+    """[(byte_offset, frame_len, start_s, end_s)] for each MPEG audio frame (ID3 tags skipped)."""
+    n = len(data)
+    pos = 0
+    if data[:3] == b"ID3":
+        pos = 10 + _id3v2_size(data, 0)
+    out: list[tuple[int, int, float, float]] = []
+    t = 0.0
+    i = pos
+    while i < n - 4:
+        if data[i : i + 3] == b"ID3":
+            i += 10 + _id3v2_size(data, i)
+            continue
+        parsed = _parse_mpeg_frame(data, i, n)
+        if parsed is None:
+            i += 1
+            continue
+        flen, samples, sr = parsed
+        dur = samples / sr
+        out.append((i, flen, t, t + dur))
+        t += dur
+        i += flen
+    return out
+
+
+def plan_audio_chunks(
+    data: bytes, step_s: float, overlap_s: float
+) -> list[tuple[int, int, float]]:
+    """Frame-aligned [(start_byte, end_byte, offset_seconds)] chunks covering the whole file.
+
+    Chunk i starts at ~i*step_s and extends ~overlap_s past the next chunk boundary, so
+    consecutive chunks share an overlap region used to stitch speaker labels.
+    """
+    frames = mp3_frame_index(data)
+    if not frames:
+        return []
+    total = frames[-1][3]
+    if total <= step_s + overlap_s:
+        return [(0, len(data), 0.0)]
+    starts = [f[2] for f in frames]
+
+    def nearest(target: float) -> int:
+        i = bisect.bisect_left(starts, target)
+        best = 0
+        for j in (i - 1, i):
+            if 0 <= j < len(frames) and abs(starts[j] - target) < abs(starts[best] - target):
+                best = j
+        return best
+
+    cuts = [(frames[0][0], frames[0][2])]
+    k = 1
+    while k * step_s < total - overlap_s:
+        j = nearest(k * step_s)
+        cuts.append((frames[j][0], frames[j][2]))
+        k += 1
+    chunks: list[tuple[int, int, float]] = []
+    for i, (start_b, offset_s) in enumerate(cuts):
+        if i == len(cuts) - 1:
+            chunks.append((start_b, len(data), offset_s))
+        else:
+            end_time = cuts[i + 1][1] + overlap_s
+            end_b = frames[nearest(end_time)][0]
+            chunks.append((start_b, max(end_b, cuts[i + 1][0]), offset_s))
+    return chunks
+
+
+def stitch_chunk_segments(
+    chunk_results: list[tuple[float, list[Segment]]],
+    overlap_s: float = TRANSCRIBE_CHUNK_OVERLAP_S,
+) -> list[Segment]:
+    """Merge per-chunk diarized segments into one list with globally consistent speaker labels.
+
+    Each chunk is diarized independently, so its speaker labels are local. Consecutive chunks
+    share an overlap region; segments there are matched by timestamp + text similarity and their
+    labels unioned. Only the later chunk's copy of each overlap region is kept. Labels are then
+    renamed speaker_1, speaker_2, ... by first appearance in time order.
+    """
+    parent: dict[str, str] = {}
+
+    def find(x: str) -> str:
+        parent.setdefault(x, x)
+        root = x
+        while parent[root] != root:
+            root = parent[root]
+        while parent[x] != root:
+            parent[x], x = root, parent[x]
+        return root
+
+    def union(a: str, b: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    merged: list[Segment] = []
+    prev_segs: list[Segment] = []
+    for i, (offset, segs) in enumerate(chunk_results):
+        if i > 0:
+            boundary = offset
+            prev_tail = [s for s in prev_segs if s.start >= boundary - 5.0]
+            curr_head = [s for s in segs if s.start < boundary + overlap_s]
+            for a in prev_tail:
+                best: Segment | None = None
+                best_score = 0.0
+                for b in curr_head:
+                    if abs(a.start - b.start) > 15.0:
+                        continue
+                    score = SequenceMatcher(None, a.text[:200], b.text[:200]).ratio()
+                    if score > best_score:
+                        best_score = score
+                        best = b
+                if best is not None and best_score >= 0.4:
+                    union(a.speaker, best.speaker)
+            # keep the earlier chunk's copy of the overlap; drop the current chunk's head
+            merged.extend(s for s in prev_segs if s.start < boundary + overlap_s)
+            segs = [s for s in segs if s.start >= boundary + overlap_s]
+        prev_segs = segs
+    merged.extend(prev_segs)
+    merged.sort(key=lambda s: (s.start, s.end))
+    remap: dict[str, str] = {}
+    for s in merged:
+        root = find(s.speaker)
+        if root not in remap:
+            remap[root] = f"speaker_{len(remap) + 1}"
+        s.speaker = remap[root]
+    return merged
+
+
 @workflows.activity(
     name="podcast-transcribe-episode",
     start_to_close_timeout=timedelta(seconds=1800),
@@ -583,31 +747,55 @@ async def download_episode_audio(audio_url: str) -> bytes:
 async def transcribe_episode(episode: PodcastEpisode) -> list[Segment]:
     client = get_mistral_client()
     audio_bytes = await download_episode_audio(episode.audio_url)
-    file_name = f"{slugify(episode.title)[:48] or 'episode'}.mp3"
-    response = await asyncio.to_thread(
-        client.audio.transcriptions.complete,
-        model=TRANSCRIBE_MODEL,
-        file={"file_name": file_name, "content": audio_bytes},
-        language="fr",
-        diarize=True,
-        timestamp_granularities=["segment"],
-        context_bias=CONTEXT_BIAS,
+    base_name = slugify(episode.title)[:48] or "episode"
+    # Long-audio ASR can loop and re-emit earlier passages with advancing timestamps, so the
+    # file is transcribed in frame-aligned ~12 min chunks (60 s overlap) and stitched back.
+    chunks = plan_audio_chunks(
+        audio_bytes, TRANSCRIBE_CHUNK_STEP_S, TRANSCRIBE_CHUNK_OVERLAP_S
     )
-    segments: list[Segment] = []
-    for raw in response.segments or []:
-        text = (getattr(raw, "text", "") or "").strip()
-        if not text:
-            continue
-        speaker = getattr(raw, "speaker_id", None) or "speaker_1"
-        segments.append(
-            Segment(
-                index=len(segments),
-                start=float(getattr(raw, "start", 0.0) or 0.0),
-                end=float(getattr(raw, "end", 0.0) or 0.0),
-                speaker=str(speaker),
-                text=text,
+    if not chunks:
+        chunks = [(0, len(audio_bytes), 0.0)]
+    semaphore = asyncio.Semaphore(TRANSCRIBE_CONCURRENCY)
+
+    async def run_chunk(
+        idx: int, start_b: int, end_b: int, offset_s: float
+    ) -> tuple[float, list[Segment]]:
+        content = audio_bytes[start_b:end_b]
+        file_name = f"{base_name}-c{idx:02d}.mp3"
+
+        def _call():
+            return client.audio.transcriptions.complete(
+                model=TRANSCRIBE_MODEL,
+                file={"file_name": file_name, "content": content},
+                language="fr",
+                diarize=True,
+                timestamp_granularities=["segment"],
+                context_bias=CONTEXT_BIAS,
             )
-        )
+
+        async with semaphore:
+            response = await retry_api_call(lambda: asyncio.to_thread(_call))
+        segments: list[Segment] = []
+        for raw in response.segments or []:
+            text = (getattr(raw, "text", "") or "").strip()
+            if not text:
+                continue
+            speaker = getattr(raw, "speaker_id", None) or "speaker_1"
+            segments.append(
+                Segment(
+                    index=0,
+                    start=float(getattr(raw, "start", 0.0) or 0.0) + offset_s,
+                    end=float(getattr(raw, "end", 0.0) or 0.0) + offset_s,
+                    speaker=f"c{idx}:{speaker}",
+                    text=text,
+                )
+            )
+        return offset_s, segments
+
+    results = await asyncio.gather(
+        *[run_chunk(i, s, e, o) for i, (s, e, o) in enumerate(chunks)]
+    )
+    segments = stitch_chunk_segments(list(results))
     segments.sort(key=lambda s: (s.start, s.end))
     for index, segment in enumerate(segments):
         segment.index = index

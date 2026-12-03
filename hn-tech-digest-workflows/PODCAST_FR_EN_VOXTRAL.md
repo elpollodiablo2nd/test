@@ -78,3 +78,13 @@ writes a proper Xing header so players show the real duration, not the first par
 ```bash
 python3 tools/assemble_podcast_mp3.py --parts-dir <dir-with-.b64-parts> --output interview-en.mp3
 ```
+
+## Chunked transcription (long-audio ASR looping)
+
+Transcribing the whole 78 min file in one call made Voxtral ASR loop: a ~4.5 min passage
+was re-emitted 4x with advancing timestamps (~41:42, 45:38, 49:46, 54:13), which made the
+translated/narrated output repeat itself. `podcast-transcribe-episode` now splits the MP3
+into frame-aligned ~12 min chunks with 60 s overlap (`plan_audio_chunks`), transcribes them
+in parallel, and stitches results (`stitch_chunk_segments`): per-chunk diarization labels
+are namespaced, unioned across the overlap region, and renamed by first appearance.
+`dedupe_turns` remains as a safety net for exact residual repeats.
