@@ -13,6 +13,7 @@ from worker.workflows.podcast_fr_en_voxtral import (
     Transcript,
     Turn,
     build_markdown,
+    dedupe_turns,
     extract_audio_candidates,
     extract_feed_ids,
     find_episode_in_feed,
@@ -143,6 +144,37 @@ def test_merge_turns_groups_same_speaker():
     assert turns[0].text_fr == "Bonjour et bienvenue. Aujourd'hui Thomas Baignères."
     assert turns[1].role == "guest"
     assert turns[2].speaker == "speaker_1"
+
+
+def test_dedupe_turns_drops_looped_block_but_keeps_first_occurrence():
+    block = " ".join(f"mot{i}" for i in range(80))
+    turns = [
+        Turn(idx=0, speaker="speaker_1", role="host", start=0.0, end=5.0, text_fr="Bonjour et bienvenue."),
+        Turn(idx=1, speaker="speaker_2", role="guest", start=5.0, end=30.0, text_fr=block),
+        Turn(idx=2, speaker="speaker_1", role="host", start=30.0, end=35.0, text_fr="Merci beaucoup."),
+        Turn(idx=3, speaker="speaker_2", role="guest", start=35.0, end=60.0, text_fr=block),
+        Turn(idx=4, speaker="speaker_1", role="host", start=60.0, end=65.0, text_fr="Oui, bien s\u00fbr."),
+    ]
+    kept, dropped = dedupe_turns(turns)
+    assert dropped == 1
+    assert [t.text_fr for t in kept] == [
+        "Bonjour et bienvenue.",
+        block,
+        "Merci beaucoup.",
+        "Oui, bien s\u00fbr.",
+    ]
+    assert [t.idx for t in kept] == [0, 1, 2, 3]
+
+
+def test_dedupe_turns_keeps_short_legit_repeats():
+    turns = [
+        Turn(idx=0, speaker="speaker_1", role="host", start=0.0, end=3.0, text_fr="Oui, bien s\u00fbr, volontiers."),
+        Turn(idx=1, speaker="speaker_2", role="guest", start=3.0, end=8.0, text_fr="Merci beaucoup pour cette r\u00e9ponse d\u00e9taill\u00e9e."),
+        Turn(idx=2, speaker="speaker_1", role="host", start=8.0, end=11.0, text_fr="Oui, bien s\u00fbr, volontiers."),
+    ]
+    kept, dropped = dedupe_turns(turns)
+    assert dropped == 0
+    assert len(kept) == 3
 
 
 def test_merge_turns_unknown_speaker_defaults_to_guest():

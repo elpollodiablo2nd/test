@@ -46,6 +46,9 @@ CHUNK_CHAR_BUDGET = 7_000
 TRANSLATE_BATCH_CHARS = 9_000
 TRANSLATE_CONCURRENCY = 4
 TTS_CONCURRENCY = 4
+DEDUP_GRAM_WORDS = 30
+DEDUP_MIN_TURN_WORDS = 30
+DEDUP_MIN_MASKED_FRACTION = 0.7
 API_RETRY_ATTEMPTS = 8
 API_RETRY_BASE_DELAY_S = 20.0
 API_RETRY_MAX_DELAY_S = 180.0
@@ -137,6 +140,7 @@ class Transcript(pydantic.BaseModel):
     turns: list[Turn]
     markdown_en: str
     markdown_fr: str
+    dropped_duplicate_turns: int = 0
 
 
 class TranslationItem(pydantic.BaseModel):
@@ -180,6 +184,7 @@ class PodcastVoxtralResult(pydantic.BaseModel):
     speaker_mapping: dict[str, str]
     part_count: int
     parts: list[PartInfo]
+    dropped_duplicate_turns: int = 0
     transcript_en: str
     transcript_fr: str
     transcript_git_path: str | None = None
@@ -348,6 +353,57 @@ def merge_turns(segments: list[Segment], roles: RoleAssignment) -> list[Turn]:
                 )
             )
     return turns
+
+
+def _norm_words(text: str) -> list[str]:
+    cleaned = re.sub(r"[^a-z0-9\u00e0\u00e2\u00e4\u00e9\u00e8\u00ea\u00eb\u00ee\u00ef\u00f4\u00f6\u00f9\u00fb\u00fc\u00e7 ]", " ", text.lower())
+    return [w for w in cleaned.split() if w]
+
+
+def dedupe_turns(turns: list[Turn]) -> tuple[list[Turn], int]:
+    """Drop turns that repeat an earlier passage verbatim (long-audio ASR looping artifact).
+
+    Long-audio transcription can loop and re-emit a multi-minute block with advancing
+    timestamps. We detect repeated word n-grams across the whole transcript and drop any
+    turn whose words are mostly covered by repeated n-grams beyond the first occurrence.
+    Short turns are never dropped, so legitimate short exchanges ("oui, bien s\u00fbr") survive.
+    """
+    words: list[str] = []
+    owners: list[int] = []
+    for turn in turns:
+        for word in _norm_words(turn.text_fr):
+            words.append(word)
+            owners.append(turn.idx)
+    n = DEDUP_GRAM_WORDS
+    grams: dict[tuple[str, ...], list[int]] = {}
+    for i in range(len(words) - n + 1):
+        grams.setdefault(tuple(words[i : i + n]), []).append(i)
+    duplicated = [False] * len(words)
+    for locations in grams.values():
+        if len(locations) > 1:
+            for loc in locations[1:]:
+                for k in range(loc, loc + n):
+                    duplicated[k] = True
+    total_by_turn: dict[int, int] = {}
+    masked_by_turn: dict[int, int] = {}
+    for i, owner in enumerate(owners):
+        total_by_turn[owner] = total_by_turn.get(owner, 0) + 1
+        if duplicated[i]:
+            masked_by_turn[owner] = masked_by_turn.get(owner, 0) + 1
+    kept: list[Turn] = []
+    dropped = 0
+    for turn in turns:
+        total = total_by_turn.get(turn.idx, 0)
+        masked = masked_by_turn.get(turn.idx, 0)
+        if (
+            total >= DEDUP_MIN_TURN_WORDS
+            and masked / total >= DEDUP_MIN_MASKED_FRACTION
+        ):
+            dropped += 1
+            continue
+        turn.idx = len(kept)
+        kept.append(turn)
+    return kept, dropped
 
 
 def plan_chunks(turns: list[Turn]) -> list[list[Turn]]:
@@ -612,6 +668,7 @@ async def translate_transcript(
     segments: list[Segment], roles: RoleAssignment, episode_title: str
 ) -> Transcript:
     turns = merge_turns(segments, roles)
+    turns, dropped_duplicates = dedupe_turns(turns)
     batches = plan_translation_batches(turns)
     semaphore = asyncio.Semaphore(TRANSLATE_CONCURRENCY)
 
@@ -647,6 +704,7 @@ async def translate_transcript(
         turns=turns,
         markdown_en=build_markdown(turns, roles, episode_title, "en"),
         markdown_fr=build_markdown(turns, roles, episode_title, "fr"),
+        dropped_duplicate_turns=dropped_duplicates,
     )
 
 
@@ -1009,6 +1067,7 @@ class PodcastFrEnVoxtralWorkflow:
             audio_url=episode.audio_url,
             segment_count=len(segments),
             turn_count=len(transcript.turns),
+            dropped_duplicate_turns=transcript.dropped_duplicate_turns,
             host_name=roles.host_name,
             guest_name=roles.guest_name,
             speaker_mapping=roles.mapping,

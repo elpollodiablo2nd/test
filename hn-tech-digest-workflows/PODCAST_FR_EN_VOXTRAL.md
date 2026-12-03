@@ -62,3 +62,19 @@ execute_workflow(workflow_identifier="podcast-library-upload", deployment_name="
 ```
 
 Tests: `apps/worker/tests/test_podcast_library_upload.py`.
+
+## Deduplication of ASR loops + MP3 assembly
+
+Long-audio transcription can loop and re-emit a multi-minute block with advancing
+timestamps (seen on this episode: a ~4.5 min passage at 41:38 repeated at 46:13, 50:06
+and 54:14). `dedupe_turns()` (applied in `podcast-translate-transcript` right after
+`merge_turns`) drops turns whose words are mostly covered by repeated 30-word n-grams
+beyond their first occurrence; short turns are never dropped, so legitimate short
+repetitions survive. The dropped count is reported as `dropped_duplicate_turns`.
+
+Assemble the staged `.b64` parts into one clean MP3 (strips stray mid-file ID3 tags and
+writes a proper Xing header so players show the real duration, not the first part's):
+
+```bash
+python3 tools/assemble_podcast_mp3.py --parts-dir <dir-with-.b64-parts> --output interview-en.mp3
+```
