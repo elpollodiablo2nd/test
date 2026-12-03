@@ -414,7 +414,7 @@
         }
 
         function modelCacheKey(modelSize) {
-            return ONNX_MODEL_URLS[modelSize] ? null : "https://elspot.app/cache/models/" + modelSize + ".h168.onnx"; // h168 = 7-day no-clamp export
+            return ONNX_MODEL_URLS[modelSize] ? null : "https://elspot.app/cache/models/" + modelSize + ".h168.ft1k.onnx"; // h168 = 7-day no-clamp export, ft1k = fine-tuned 1000 steps on trailing 3.4y (bumped so devices re-download)
         }
 
         function nearestSeriesEntry(series, tMs) {

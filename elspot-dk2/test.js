@@ -86,7 +86,7 @@ check("tipLines historic median line", (function () {
 
 // modelCacheKey: bundled models are not cached, downloadable ones are
 check("modelCacheKey 5M bundled -> null", Core.modelCacheKey("5M") === null);
-check("modelCacheKey 28M parts -> cache URL", /28M\.h168\.onnx$/.test(Core.modelCacheKey("28M")));
+check("modelCacheKey 28M parts -> cache URL", /28M\.h168\.ft1k\.onnx$/.test(Core.modelCacheKey("28M")));
 
 // parseHourUtc treats naive timestamps as UTC
 check("parseHourUtc naive = UTC", Core.parseHourUtc("2026-11-20T22:00:00").toISOString() === "2026-11-20T22:00:00.000Z");

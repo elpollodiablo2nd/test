@@ -119,7 +119,7 @@ over 768+168 (de_* = N-Germany weather at 3 points near the DK border; de_windpw
 wind100); output `quantiles` float32 (1,1,168,21)
 levels 0.01…0.99 (median idx 10, q10 idx 2, q90 idx 18); **no clamp at 0**. 5M bundled in the APK
 (`www/assets/timestral-5m.onnx`); 28M served as 4 byte-parts on Pages (`models/timestral-28m.part0..3`,
-concatenated then cached in CacheStorage under key `…28M.h168.onnx`). Export:
+concatenated then cached in CacheStorage under key `…28M.h168.ft1k.onnx` — the 28M parts are the **fine-tuned** model (see the fine-tuning section below; key bumped from `28M.h168.onnx` so devices re-download). Export:
 `elspot-dk2-android/export_onnx.py --size 28M --quant fp32` — wrapper vs public API (`clip_nonnegative=False`)
 max diff 0.0, ONNX vs torch ≤ 3.1e-3, `test/ort-wasm-test.js <size> fp32` PASS.
 
@@ -184,17 +184,28 @@ with wind +8 m/s; 36/year) are tracked about as well as average while neighbours
 negative-price hours had wind10m > 15 m/s; the v4 export is not clamped at 0, so they are forecastable. Weather gaps:
 0 of 936 input hours.
 
-### Fine-tuning assessment (not done — deliberately)
+### Fine-tuning (done — shipped as the 28M parts, cache key `28M.h168.ft1k.onnx`)
 
-The official package is inference-only; training means a horizon-weighted pinball loss over the 21 quantiles via
-`forecast.__wrapped__` (community tooling: `timestral-tune`, `timestral-ft`, `RINNECODER/timestral-research`); weights are
-Modified MIT ($20 M revenue cap) — fine for personal use. Community fine-tune results are marginal (Kalshi BTC validation
-pinball .2756→.2744; 12 stock-return comparisons with 95% CIs spanning zero). Data would be plentiful (Energinet hourly
-since 2019 ≈ 60 k samples + Open-Meteo archive; non-stationarity argues for recent years — Timestral's per-block asinh
-normalization handles level, and our on-device bias correction already covers drift). Expected gain is small: day 1–2 we are
-at the information floor, and the day 3–7 gap is missing *inputs* (unpublished neighbours, weather-forecast uncertainty),
-not weights. LoRA r8 on the 28M needs a GPU (~50 min on a T4; this sandbox has none). Conclusion: the cheap wins shipped
-first (ridge fill, no-clamp, DE-weather rows); fine-tuning is an optional experiment on top, e.g. jointly on DK1+DK2+DE+SE3.
+The shipped 28M ONNX is **not the raw HF checkpoint anymore**: it is `mistralai/Timestral-28M` fine-tuned 1000 steps
+(AdamW lr 1e-5, batch 4 origins, horizon 48 h, pinball loss over the 21 quantiles, grad clip 1.0) on a trailing **3.4-year**
+walk-forward set (origins every 2 days, 2023-08→2025-12, 440 origins; prices DK2/DE-LU/SE3 from the keyless
+energy-charts API 2023-07→now, EUR→DKK at the median overlap FX 7.6002; Open-Meteo archive weather at the 4 app points).
+Selection was strict train/val/test: train ≤ 2025-12-31; **val** = 65 origins in Jan–Aug 2026 (weekly + Feb/Jun spike
+windows) chose 1000 steps over 300/2000 and 3.4 y over 1 y/2 y of data (monotonic); **test** = 35 origins ≥ 2026-09-08,
+evaluated once with the val-selected config. Strict test: spike-hour capture 30.8% → 42.7%, MAE 626 → 399 DKK/MWh
+(zero-shot vs fine-tuned). App walk-forward backtest (35 origins every 5 days 2026-06-14→2026-12-01, app-faithful
+`Core.buildOnnxInputs`, 5,710 h, pooled MAE% per day-ahead): fine-tuned beats the raw model on all 7 days
+(33.65% → 25.17% overall; day 1 33.97 → 23.31) and beats naive lag-24 on all 7 days; spike capture 37.6% → 46.6%
+(Dec 3: 32.2% → 40.0%). Export kept the exact v4 contract (same wrapper/patches as `export_onnx.py`, 13 rows, H=168,
+no clamp, 113,709,640 bytes); ONNX-vs-torch rel diff 2.3e-6 and `test/ort-wasm-test.js 28m fp32` PASS against the
+regenerated `test/reference-28m.json`. The graph is unchanged, only the weights — re-split into the same 4×28,427,410-byte
+parts; bump the cache key on every weight change. Refresh recipe: re-pull prices/weather, rebuild origins, fine-tune on
+the trailing 3.4 y, export, re-split, bump key. Ablated and **rejected**: a 14th REMIT/UMM/EDF outage-MW covariate row
+(zero-shot and after fine-tuning it adds ≤0.25 pp vs an all-NaN control on every spike day — Timestral ignores it).
+
+Earlier assessment (kept for context): the official package is inference-only; training means a pinball loss over the 21
+quantiles (community tooling: `timestral-tune`, `timestral-ft`, `RINNECODER/timestral-research`); weights are Modified MIT
+($20 M revenue cap) — fine for personal use.
 
 ## How it works
 
