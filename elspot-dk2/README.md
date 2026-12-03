@@ -240,6 +240,14 @@ quantiles (community tooling: `timestral-tune`, `timestral-ft`, `RINNECODER/time
   queued (`pendingRun`) and applied when the run finishes — the chart badge shows `UPDATING…`
   immediately instead of the change being swallowed; the now-origin verification run is skipped
   when one already ran <30 min ago, so period changes stay snappy.
+- **Prediction store hygiene**: preds are per-zone (`elspot_preds_<zone>`) and per-model (`m` tag;
+  calibration and the purple dots filter by the currently selected model; legacy untagged entries
+  still count). The Pages/APK price snapshots (`tools/fetch_prices_snapshot.py`) now keep **90 days**
+  (was 36) so offline/rate-limited fallback survives longer gaps.
+- **Data-health surfacing**: the ABOUT data line shows the price source + hours loaded + weather-cache
+  age ("refetch when >60 min or window not covered"); the weather line notes when it was rendered from
+  cache; the chart badge shows `CACHED <time>` and turns red `STALE` when the cached run predates the
+  newest published hour (the launch auto-run then refreshes it).
 - Styled with the **Mistral pixel UI** skill (Press Start 2P / VT323, rainbow gradient, chunky
   borders, CRT scanlines); chart is an inline SVG with `shape-rendering: crispEdges`.
 

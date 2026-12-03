@@ -130,6 +130,13 @@ check("preds store is per-zone with legacy migration", (function () {
     delete globalThis.localStorage;
     return okKeys && okMig && okSave && Core.loadPreds().length === 0; // no localStorage -> []
 })());
+check("predsForModel filters by model tag, legacy entries kept", (function () {
+    const preds = [{ t: 1, m: "28M" }, { t: 2, m: "5M" }, { t: 3 }];
+    const a = Core.predsForModel(preds, "28M");
+    const b = Core.predsForModel(preds, "5M");
+    return a.length === 2 && a.every(p => p.t !== 2) && b.length === 2 && b.every(p => p.t !== 1)
+        && Core.predsForModel(null, "28M").length === 0;
+})());
 check("weather/run cache roundtrip via localStorage", (function () {
     const store = {};
     globalThis.localStorage = {
