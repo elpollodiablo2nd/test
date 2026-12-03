@@ -1037,7 +1037,10 @@
             loadWeatherCache: loadWeatherCache,
             saveWeatherCache: saveWeatherCache,
             loadRunCache: loadRunCache,
-            saveRunCache: saveRunCache
+            saveRunCache: saveRunCache,
+            predsKey: predsKey,
+            loadPreds: loadPreds,
+            savePreds: savePreds
         };
         if (typeof module !== "undefined" && module.exports) module.exports = Core;
 
@@ -1628,8 +1631,17 @@
                 });
         }
 
+        function predsKey(zone) { return "elspot_preds_" + (zone || state.zone); } // per zone: DK1/DK2 medians must not mix in the calibration store
         function loadPreds() {
-            try { return JSON.parse(localStorage.getItem("elspot_preds") || "[]") || []; } catch (e) { return []; }
+            try {
+                var k = predsKey();
+                var v = localStorage.getItem(k);
+                if (v == null) { // one-time migration from the legacy global store
+                    var legacy = localStorage.getItem("elspot_preds");
+                    if (legacy != null) { v = legacy; try { localStorage.setItem(k, v); } catch (e2) {} }
+                }
+                return JSON.parse(v || "[]") || [];
+            } catch (e) { return []; }
         }
 
         function savePreds(preds) {
@@ -1637,7 +1649,7 @@
                 var byT = {};
                 (preds || []).forEach(function (p) { byT[p.t] = p; }); // one entry per hour, newest run wins
                 var arr = Object.keys(byT).map(function (k) { return byT[k]; }).sort(function (a, b) { return a.t - b.t; });
-                localStorage.setItem("elspot_preds", JSON.stringify(arr.slice(-24 * 14)));
+                localStorage.setItem(predsKey(), JSON.stringify(arr.slice(-24 * 14)));
             } catch (e) {}
         }
 

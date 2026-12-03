@@ -230,7 +230,8 @@ quantiles (community tooling: `timestral-tune`, `timestral-ft`, `RINNECODER/time
 - **Baseline**: "tomorrow = today, same hour" (lag-1), scored against Timestral on a 7-day
   rolling-origin backtest — reported as MAE stats in both the workflow result and the HUD.
 - **On-device caching**: weather (`elspot_wx_<zone>`) and the last Timestral run
-  (`elspot_run_<zone>`, forecast + model/horizon) plus the past-median store (`elspot_preds`)
+  (`elspot_run_<zone>`, forecast + model/horizon) plus the past-median store (`elspot_preds_<zone>`,
+  per zone so DK1/DK2 calibration never mixes; legacy global store migrated on first read)
   persist in `localStorage`. On reopen the cached run and dots render immediately (chart badge
   `CACHED <time>`), then the auto-run refreshes under an `UPDATING…` badge. Weather is only
   refetched when the cache is >1h old or no longer covers the ONNX window (768h ctx + 168h) —

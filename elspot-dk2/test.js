@@ -112,6 +112,24 @@ check("weatherCovers window rule", (function () {
         && Core.weatherCovers(null, now, 768, 168) === false
         && Core.weatherCovers({ at: now, dk: {} }, now, 768, 168) === false;
 })());
+check("preds store is per-zone with legacy migration", (function () {
+    const store = {};
+    globalThis.localStorage = {
+        getItem: k => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: k => { delete store[k]; }
+    };
+    const okKeys = Core.predsKey("DK1") === "elspot_preds_DK1" && Core.predsKey("DK2") === "elspot_preds_DK2";
+    // legacy global store migrates into the per-zone key on first read
+    store["elspot_preds"] = JSON.stringify([{ t: 1, med: 5 }]);
+    const migrated = Core.loadPreds(); // state.zone is DK2 in node
+    const okMig = migrated.length === 1 && store["elspot_preds_DK2"] === store["elspot_preds"];
+    Core.savePreds([{ t: 2, med: 6 }, { t: 1, med: 9 }]); // dedupe by hour, newest wins
+    const saved = Core.loadPreds();
+    const okSave = saved.length === 2 && saved.find(p => p.t === 1).med === 9;
+    delete globalThis.localStorage;
+    return okKeys && okMig && okSave && Core.loadPreds().length === 0; // no localStorage -> []
+})());
 check("weather/run cache roundtrip via localStorage", (function () {
     const store = {};
     globalThis.localStorage = {
