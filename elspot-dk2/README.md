@@ -31,12 +31,13 @@ All prices are shown in **kr/kWh** — the source data is DKK/MWh, divided by 10
    Day-ahead prices for tomorrow are published
    **once a day (~13:00 CET)**, and tomorrow usually tracks today: the chart always shows the
    **baseline** (tomorrow ≈ today — each forecast hour repeats the actual price 24h earlier). The HUD shows the cheapest hour and the EV window.
-2. Press **RUN TIMESTRAL** — in the Android app (`elspot-dk2-android/app-debug.apk`) the
-   ONNX-exported Timestral runs **on-device** (no API key): pick the checkpoint (5M bundled, 28M
-   downloaded once in 4 parts) and the **horizon** (24–168h, up to 7 days — beyond 24h there is no published
-   day-ahead price to check against and the q10–q90 band widens). In a plain browser the button
-   explains that on-device ONNX needs the app. The server-side `dk2-elspot-forecast` workflow
-   (`elspot-dk2-workflows/`) is still available via the Mistral API for anyone who wants it.
+2. Change any setting — zone, checkpoint, **horizon** (24–168h, up to 7 days — beyond 24h there is no published
+   day-ahead price to check against and the q10–q90 band widens): in the Android app
+   (`elspot-dk2-android/app-debug.apk`) the ONNX-exported Timestral then runs **on-device automatically**
+   (no API key; also at launch once prices load — 5M bundled, 28M downloaded once in 4 parts).
+   In a plain browser a hint explains that on-device ONNX needs the app. The server-side
+   `dk2-elspot-forecast` workflow (`elspot-dk2-workflows/`) is still available via the Mistral API
+   for anyone who wants it.
 3. The chart shows **from the current hour only**: published day-ahead prices ahead of now (green),
    then the **Timestral median** (orange dashes) with its **q10–q90 band** (red) over the full
    horizon. The x-axis is adaptive — two-line labels with date **and** time of day (DK), with the

@@ -3,8 +3,9 @@
 Capacitor WebView app wrapping the `elspot-dk2/` page. Everything runs **on the phone**:
 the Timestral model runs via `onnxruntime-web` (WASM, single-threaded — works in a plain
 Android WebView, no NNAPI/CoreML needed) as an ONNX graph on the CPU — no API key, no server.
-Pick **5M (fast, bundled)** or **28M (accurate, ft1k parts)** in the model picker and press
-RUN TIMESTRAL. A plain browser has no ONNX runtime, so RUN TIMESTRAL there just explains this.
+The forecast runs **automatically**: at launch once prices load, and whenever you change the zone,
+checkpoint (**5M fast/bundled** vs **28M accurate/ft1k parts**) or horizon in the SETTINGS card
+(no RUN button). A plain browser has no ONNX runtime — changing a setting there just shows a hint.
 
 ## What's inside
 

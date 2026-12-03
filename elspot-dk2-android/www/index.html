@@ -255,9 +255,9 @@
         <section class="card" id="aboutPanel" hidden>
             <h2>ABOUT · HOW IT WORKS · SOURCES</h2>
             <p class="dim"><b>elspot</b> forecasts Danish day-ahead electricity prices — pick <b>DK2 · EAST</b> (default) or <b>DK1 · WEST</b> in the RUN card (remembered). Everything runs <b>on your device</b>: no API key, no server.</p>
-            <p><b>What Timestral is:</b> <a href="https://mistral.ai/news/timestral/">Timestral</a> is Mistral AI's open time-series <b>foundation model</b> — a small patch-transformer that reads the past of a series (here: up to 768 hourly prices) and predicts every future hour at once as <b>21 quantiles</b>, i.e. a full uncertainty curve, not just a point estimate. The <b>5M</b> is the raw zero-shot checkpoint; the <b>28M</b> (default, more accurate) is <b>fine-tuned by us</b> ("ft1k": 1000 steps on the trailing ~3.4 years of DK2/DE-LU/SE3 day-ahead prices + weather, strict train/val/test selected — same ONNX graph, only the weights differ, details in README). In the Android app the model runs fully offline as an ONNX graph on the phone CPU (~1–5 s): the <b>5M</b> is bundled in the APK, the <b>28M</b> is downloaded once from this page and then kept in the app cache. A plain browser has no ONNX runtime, so RUN TIMESTRAL there just explains this.</p>
+            <p><b>What Timestral is:</b> <a href="https://mistral.ai/news/timestral/">Timestral</a> is Mistral AI's open time-series <b>foundation model</b> — a small patch-transformer that reads the past of a series (here: up to 768 hourly prices) and predicts every future hour at once as <b>21 quantiles</b>, i.e. a full uncertainty curve, not just a point estimate. The <b>5M</b> is the raw zero-shot checkpoint; the <b>28M</b> (default, more accurate) is <b>fine-tuned by us</b> ("ft1k": 1000 steps on the trailing ~3.4 years of DK2/DE-LU/SE3 day-ahead prices + weather, strict train/val/test selected — same ONNX graph, only the weights differ, details in README). In the Android app the model runs fully offline as an ONNX graph on the phone CPU (~1–5 s): the <b>5M</b> is bundled in the APK, the <b>28M</b> is downloaded once from this page and then kept in the app cache. A plain browser has no ONNX runtime — changing any setting there just shows that hint.</p>
             <p><b>Data:</b> prices load automatically — live from Energinet (retries + Retry-After); if the network blocks it, the <b>Pages snapshot</b> (CI-refreshed every 30 min, Nord Pool fallback), then the local cache (freshest wins), then the snapshot bundled in the APK. The banner always names the source; <b>LOAD PRICES</b> forces a live retry. With <b>INCL. FEES+VAT</b> ticked, prices include the mandatory fees — Energinet transmission + system tariff + elafgift, the DSO Nettarif C of your zone (N1 for DK2, TREFOR for DK1; seasonal changes automatic via ValidFrom/ValidTo) — plus 25% VAT: what you actually pay per kWh.</p>
-            <p><b>A run:</b> in the Android app, RUN TIMESTRAL happens automatically at launch once prices are loaded (and you can re-run any time). It feeds the price history plus <b>covariates</b> to the model: weather at your zone (Open-Meteo), <b>DE/SE3 day-ahead prices</b> — the strongest signal (full-year backtest h24 MAE 16.5% → <b>4.0%</b>) — N-German weather, and hour-of-day/weekday encodings. DE/SE3 prices are published only to ~+36h; beyond that the app fills them with a small on-device <b>ridge forecast</b> (N-German weather + calendar, trained on published hours at run time), which cut day 3–7 error from 32–45% to <b>24–28%</b>. Output: the orange dashed <b>median</b> with a red <b>q10–q90 band</b>, recalibrated on-device from past forecast errors (conformal band width; day-1 level-bias correction) — on the first RUN the app re-runs the last ~10 days on-device to seed this immediately, then it updates itself daily. Horizons: <b>24–168h (7 days)</b>. The chart starts at the current hour (NOW): green = published day-ahead ahead of now, then the forecast. The <b>purple dots</b> are Timestral's own medians for the published (green) hours, stored exactly as computed at run time &mdash; no future data is ever fed back in (DE/SE3 prices beyond the +36h publication horizon are masked, also for the historical re-runs that seed calibration); every RUN re-runs from the current hour, so the dots always span the full green region; the chart shows <b>now and forward only</b> (no sliding into the past). The last run and the weather are <b>cached on-device</b> (weather is refetched only when the cache is &gt;1h old, and never just because you changed the horizon/model): on reopen the cached forecast + dots are shown at once with a <b>CACHED</b> badge on the chart (red <b>STALE</b> when the run predates the newest published hour — the auto-run then refreshes it), then the auto-run refreshes them under an <b>UPDATING…</b> badge; the data line under ABOUT shows the price source and the weather-cache age; the cream dashed <b>baseline</b> is the naive reference "tomorrow repeats today's hourly pattern", shown so you can see what the AI adds. Zoom the chart with the <b>+ / − / 1×</b> buttons next to the zone picker, by pinching, or by dragging sideways — labels grow and re-step (down to 1h) as you zoom; tap a point for exact values. The green shaded <b>EV window</b> is the cheapest contiguous 4/6/8h charge run from now; the grid below lists every hour in kr/kWh with its q10–q90 range.</p>
+            <p><b>A run:</b> in the Android app the forecast runs <b>automatically</b> — at launch once prices are loaded, and whenever you change the zone, checkpoint or horizon. It feeds the price history plus <b>covariates</b> to the model: weather at your zone (Open-Meteo), <b>DE/SE3 day-ahead prices</b> — the strongest signal (full-year backtest h24 MAE 16.5% → <b>4.0%</b>) — N-German weather, and hour-of-day/weekday encodings. DE/SE3 prices are published only to ~+36h; beyond that the app fills them with a small on-device <b>ridge forecast</b> (N-German weather + calendar, trained on published hours at run time), which cut day 3–7 error from 32–45% to <b>24–28%</b>. Output: the orange dashed <b>median</b> with a red <b>q10–q90 band</b>, recalibrated on-device from past forecast errors (conformal band width; day-1 level-bias correction) — on the first run the app re-runs the last ~10 days on-device to seed this immediately, then it updates itself daily. Horizons: <b>24–168h (7 days)</b>. The chart starts at the current hour (NOW): green = published day-ahead ahead of now, then the forecast. The <b>purple dots</b> are Timestral's own medians for the published (green) hours, stored exactly as computed at run time &mdash; no future data is ever fed back in (DE/SE3 prices beyond the +36h publication horizon are masked, also for the historical re-runs that seed calibration); every run re-runs from the current hour, so the dots always span the full green region; the chart shows <b>now and forward only</b> (no sliding into the past). The last run and the weather are <b>cached on-device</b> (weather is refetched only when the cache is &gt;1h old, and never just because you changed the horizon/model): on reopen the cached forecast + dots are shown at once with a <b>CACHED</b> badge on the chart (red <b>STALE</b> when the run predates the newest published hour — the auto-run then refreshes it), then the auto-run refreshes them under an <b>UPDATING…</b> badge; the data line under ABOUT shows the price source and the weather-cache age; the cream dashed <b>baseline</b> is the naive reference "tomorrow repeats today's hourly pattern", shown so you can see what the AI adds. Zoom the chart with the <b>+ / − / 1×</b> buttons next to the zone picker, by pinching, or by dragging sideways — labels grow and re-step (down to 1h) as you zoom; tap a point for exact values. The green shaded <b>EV window</b> is the cheapest contiguous 4/6/8h charge run from now; the grid below lists every hour in kr/kWh with its q10–q90 range.</p>
             <p><b>Accuracy</b> (DK2 backtests, MAE as % of mean price): full-year 28M: h24 <b>4.0%</b>, h48 8.7%, h72 12.3%; 7-month 7-day run with the ridge fill: day1 6.3% → day2 16.0% → day3 27.7% → day7 26.9% (naive baseline 28–51%). With the fine-tuned 28M (ft1k, shipped) on a spike-heavy Jun–Dec 2026 walk-forward window (35 origins, raw checkpoint scored on the same origins): day1 <b>23.3%</b> → day7 25.8%, overall <b>25.2% vs 33.7% raw</b> (naive 27.6%), spike-hour capture 37.6→<b>46.6%</b>. For reference, published competitors land at ~19–25% (elforbrug.nu) and 15–22% (elpriser.dk; their day-1 is scored pre-auction) from day 1. The largest remaining errors are wind-gust hours beyond +36h. Negative prices (92% of them occur in hours with wind >15 m/s) are forecastable — the ONNX export is not clamped at 0.</p>
             <p class="dim">Sources: prices &amp; fees — <a href="https://www.energidataservice.dk/tso-electricity/DayAheadPrices">Energi Data Service (Energinet)</a>, DayAheadPrices (day-ahead, published daily ~13:00 CET) + DatahubPricelist (Energinet GLN 5790000432752; N1 5790001089030 DK2; TREFOR 5790000392261 DK1); weather — <a href="https://open-meteo.com/">Open-Meteo</a>; model — <a href="https://docs.mistral.ai/models/timestral-1-0-28m">Mistral Timestral 1.0</a>, ONNX-exported and bundled in <b>elspot-dk2-android/</b>; snapshots refreshed every 30 min by a GitHub Actions workflow. Full docs: <a href="README.md">README.md</a>.</p>
             <p id="weatherLine" class="dim" style="margin-top:0.6rem"></p>
@@ -284,7 +284,7 @@
         </section>
 
         <section class="card">
-            <h2>RUN</h2>
+            <h2>SETTINGS</h2>
             <div class="controls">
                 <select id="zone" class="pixel" title="Price area: DK2 East (default) or DK1 West">
                     <option value="DK2" selected>DK2 · EAST</option>
@@ -315,7 +315,6 @@
                 </select>
                 <label class="chk" title="All-in price: spot + grid tariffs + electricity tax + 25% VAT"><input type="checkbox" id="feesToggle" checked> INCL. FEES+VAT</label>
                 <button id="loadBtn" class="btn-alt">LOAD PRICES</button>
-                <button id="runBtn" class="btn-primary">RUN TIMESTRAL</button>
             </div>
             <div id="feedback" class="feedback"></div>
         </section>
@@ -1129,7 +1128,8 @@
         }
 
         function setBusy(busy) {
-            document.getElementById("runBtn").disabled = busy;
+            var rb = document.getElementById("runBtn"); // removed in UI; guard for older cached HTML
+            if (rb) rb.disabled = busy;
             document.getElementById("loadBtn").disabled = busy;
         }
 
@@ -1906,9 +1906,21 @@
             });
         }
 
-        function runTimestral() {
+        // No RUN button anymore: every settings change (zone / model / horizon) runs the model
+        // automatically once prices are loaded; in a plain browser (no ONNX runtime) we just hint.
+        function rerunIfPossible() {
             if (!onnxAvailable()) {
-                feedback("On-device ONNX needs the Android app — see elspot-dk2-android/app-debug.apk.", "wrong");
+                if (!state.noOnnxHintAt || Date.now() - state.noOnnxHintAt > 60e3) {
+                    state.noOnnxHintAt = Date.now();
+                    feedback("On-device ONNX needs the Android app — see elspot-dk2-android/app-debug.apk.", "wrong");
+                }
+                return;
+            }
+            if (!state.history.length) return;
+            if (state.running) { // a run is in flight (WASM blocks the WebView UI): queue the change, show it immediately
+                state.pendingRun = true;
+                setChartStatus("UPDATING…", true);
+                feedback("Run in progress — will re-run with the new settings when it finishes.", "correct");
                 return;
             }
             runLocal();
@@ -1957,7 +1969,10 @@
             renderAll();
             loadWeatherLine();
             loadTariffs();
-            loadPrices().then(function () { if (restoreCachedRun()) renderAll(); }).catch(function () {}); // show this zone's cached run at once
+            loadPrices().then(function () {
+                if (restoreCachedRun()) renderAll(); // show this zone's cached run at once
+                rerunIfPossible();                    // then refresh it on-device (queued if a run is in flight)
+            }).catch(function () {});
         }
 
         function hideChartTip() {
@@ -2015,7 +2030,7 @@
             zoneSel.value = state.zone;
             zoneSel.addEventListener("change", function () { setZone(this.value); });
             document.getElementById("loadBtn").addEventListener("click", function () { loadPrices(true); });
-            document.getElementById("runBtn").addEventListener("click", runTimestral);
+            // (RUN TIMESTRAL button removed — settings changes auto-run via rerunIfPossible)
             document.getElementById("feesToggle").addEventListener("change", function (ev) {
                 state.showFees = ev.target.checked;
                 renderAll();
@@ -2107,16 +2122,6 @@
             loadWeatherLine();
             loadTariffs();
             loadNeighbors();
-            function rerunIfPossible() {
-                if (!onnxAvailable() || !state.history.length) return;
-                if (state.running) { // a run is in flight (WASM blocks the WebView UI): queue the change, show it immediately
-                    state.pendingRun = true;
-                    setChartStatus("UPDATING…", true);
-                    feedback("Run in progress — will re-run with the new settings when it finishes.", "correct");
-                    return;
-                }
-                runLocal();
-            }
             document.getElementById("horizon").addEventListener("change", rerunIfPossible);   // re-run from cached weather (no refetch when fresh)
             document.getElementById("modelSize").addEventListener("change", rerunIfPossible);
             Promise.resolve(loadPrices()).then(function () {
@@ -2124,6 +2129,8 @@
                 if (onnxAvailable() && state.history.length && !state.running) {
                     feedback("Auto-running Timestral on launch…", "correct");
                     runLocal(); // …then refreshes; badge shows UPDATING… while the cached values are displayed
+                } else {
+                    rerunIfPossible(); // browser mode: just the hint
                 }
             }).catch(function () {});
         }
