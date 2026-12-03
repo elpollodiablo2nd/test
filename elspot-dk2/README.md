@@ -235,7 +235,10 @@ quantiles (community tooling: `timestral-tune`, `timestral-ft`, `RINNECODER/time
   `CACHED <time>`), then the auto-run refreshes under an `UPDATING…` badge. Weather is only
   refetched when the cache is >1h old or no longer covers the ONNX window (768h ctx + 168h) —
   changing the horizon/model never refetches it by itself; a fetch failure falls back to the
-  stale cache if it still covers the window.
+  stale cache if it still covers the window. A horizon/model change during an in-flight run is
+  queued (`pendingRun`) and applied when the run finishes — the chart badge shows `UPDATING…`
+  immediately instead of the change being swallowed; the now-origin verification run is skipped
+  when one already ran <30 min ago, so period changes stay snappy.
 - Styled with the **Mistral pixel UI** skill (Press Start 2P / VT323, rainbow gradient, chunky
   borders, CRT scanlines); chart is an inline SVG with `shape-rendering: crispEdges`.
 

@@ -1809,7 +1809,13 @@
                     context: new ort.Tensor("float32", inputs.context, [1, 1, ONNX_T]),
                     known_covariates: new ort.Tensor("float32", inputs.known, [1, ONNX_C, ONNX_T + ONNX_H])
                 }).then(function (out) {
-                    return verifyRunAtNow(env).then(function (vpreds) { return { out: out, nSeed: env.nSeed, vpreds: vpreds }; });
+                    // the now-origin verification run only matters when the trace could be stale (first run of
+                    // the session / >30 min since the last one) — re-runs after a horizon change reuse the
+                    // stored preds, so skip it to keep period changes snappy
+                    var needVerify = Date.now() - (state.lastVerifyAt || 0) > 30 * 60e3;
+                    var vp = needVerify ? verifyRunAtNow(env).then(function (v) { state.lastVerifyAt = Date.now(); return v; })
+                                        : Promise.resolve([]);
+                    return vp.then(function (vpreds) { return { out: out, nSeed: env.nSeed, vpreds: vpreds }; });
                 });
             }).then(function (res) {
                 var out = res.out, nSeed = res.nSeed;
@@ -1856,7 +1862,10 @@
                     (nSeed ? " Calibration seeded from " + nSeed + " past days." : ""), "correct");
             }).catch(function (err) {
                 feedback("On-device run failed: " + err.message, "wrong");
-            }).finally(function () { setBusy(false); state.running = false; refreshChartStatus(); });
+            }).finally(function () {
+                setBusy(false); state.running = false; refreshChartStatus();
+                if (state.pendingRun) { state.pendingRun = false; runLocal(); } // horizon/model changed while running
+            });
         }
 
         function runTimestral() {
@@ -2059,7 +2068,16 @@
             loadWeatherLine();
             loadTariffs();
             loadNeighbors();
-            function rerunIfPossible() { if (onnxAvailable() && state.history.length && !state.running) runLocal(); }
+            function rerunIfPossible() {
+                if (!onnxAvailable() || !state.history.length) return;
+                if (state.running) { // a run is in flight (WASM blocks the WebView UI): queue the change, show it immediately
+                    state.pendingRun = true;
+                    setChartStatus("UPDATING…", true);
+                    feedback("Run in progress — will re-run with the new settings when it finishes.", "correct");
+                    return;
+                }
+                runLocal();
+            }
             document.getElementById("horizon").addEventListener("change", rerunIfPossible);   // re-run from cached weather (no refetch when fresh)
             document.getElementById("modelSize").addEventListener("change", rerunIfPossible);
             Promise.resolve(loadPrices()).then(function () {
