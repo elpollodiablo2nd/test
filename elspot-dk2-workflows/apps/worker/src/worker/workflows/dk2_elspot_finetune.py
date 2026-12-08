@@ -30,6 +30,7 @@ import pydantic
 import mistralai.workflows as workflows
 
 ENERGINET_DAY_AHEAD_URL = "https://api.energidataservice.dk/dataset/DayAheadPrices"
+NORDPOOL_URL = "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices"
 OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 PRICE_AREAS = ("DK2", "DE", "SE3")
@@ -113,7 +114,68 @@ class FinetuneResult(pydantic.BaseModel):
     start_to_close_timeout=timedelta(minutes=8),
     retry_policy_max_attempts=2,
 )
+async def _energinet_chunk(client, chunk: datetime, chunk_end: datetime) -> list[dict]:
+    """One DayAheadPrices request with Retry-After-aware backoff on 429/5xx (Energinet rate-limits)."""
+    import asyncio
+    import random
+
+    import httpx
+
+    params = {
+        "filter": json.dumps({"PriceArea": list(PRICE_AREAS)}),
+        "start": chunk.strftime("%Y-%m-%dT%H:%M"),
+        "end": chunk_end.strftime("%Y-%m-%dT%H:%M"),
+        "sort": "TimeUTC asc",
+        "limit": 60_000,
+    }
+    for attempt in range(6):
+        try:
+            resp = await client.get(ENERGINET_DAY_AHEAD_URL, params=params)
+            if resp.status_code == 429 or resp.status_code >= 500:
+                retry_after = min(60.0, float(resp.headers.get("Retry-After", 5 * (attempt + 1))))
+                await asyncio.sleep(retry_after + random.uniform(0, 3))
+                continue
+            resp.raise_for_status()
+            return resp.json().get("records", [])
+        except httpx.HTTPStatusError:
+            if attempt == 5:
+                raise
+            await asyncio.sleep(5 * (attempt + 1) + random.uniform(0, 3))
+    return []
+
+
+async def _nordpool_day(client, day: datetime) -> list[dict]:
+    """Fallback source: Nord Pool data-portal day-ahead API (per delivery day, DKK)."""
+    import httpx
+
+    from zoneinfo import ZoneInfo
+
+    cet_day = day.astimezone(ZoneInfo("Europe/Copenhagen")).strftime("%Y-%m-%d")
+    params = {
+        "date": cet_day,
+        "market": "DayAhead",
+        "deliveryArea": "DK1,DK2,DE-LU,SE3",
+        "currency": "DKK",
+    }
+    try:
+        resp = await client.get(NORDPOOL_URL, params=params)
+        if resp.status_code != 200:
+            return []
+        out = []
+        for entry in resp.json().get("multiAreaEntries", []):
+            start = entry.get("deliveryStart")
+            for area, value in (entry.get("entryPerArea") or {}).items():
+                key = {"DE-LU": "DE"}.get(area, area)
+                if key in PRICE_AREAS and start and value is not None:
+                    out.append({"TimeUTC": start, "DayAheadPriceDKK": value, "PriceArea": key})
+        return out
+    except httpx.HTTPError:
+        return []
+
+
 async def fetch_finetune_data(window_days: int) -> FinetuneData:
+    import asyncio
+
     import httpx
     import numpy as np
 
@@ -122,18 +184,21 @@ async def fetch_finetune_data(window_days: int) -> FinetuneData:
     buckets: dict[str, dict[str, list[float]]] = {a: {} for a in PRICE_AREAS}
     async with httpx.AsyncClient(timeout=90.0) as client:
         chunk = start
+        energinet_ok = True
         while chunk < now + timedelta(days=2):
-            chunk_end = min(chunk + timedelta(days=90), now + timedelta(days=2))
-            params = {
-                "filter": json.dumps({"PriceArea": list(PRICE_AREAS)}),
-                "start": chunk.strftime("%Y-%m-%dT%H:%M"),
-                "end": chunk_end.strftime("%Y-%m-%dT%H:%M"),
-                "sort": "TimeUTC asc",
-                "limit": 100_000,
-            }
-            resp = await client.get(ENERGINET_DAY_AHEAD_URL, params=params)
-            resp.raise_for_status()
-            for rec in resp.json().get("records", []):
+            chunk_end = min(chunk + timedelta(days=60), now + timedelta(days=2))
+            if energinet_ok:
+                records = await _energinet_chunk(client, chunk, chunk_end)
+                if not records and chunk_end > chunk:
+                    energinet_ok = False  # rate-limited or empty: fall back to Nord Pool per day
+            if not energinet_ok or not records:
+                records = []
+                day = chunk
+                while day < chunk_end:
+                    records.extend(await _nordpool_day(client, day))
+                    day += timedelta(days=1)
+                    await asyncio.sleep(0.3)
+            for rec in records:
                 area = rec.get("PriceArea")
                 raw, price = rec.get("TimeUTC"), rec.get("DayAheadPriceDKK")
                 if area in buckets and raw and price is not None:
