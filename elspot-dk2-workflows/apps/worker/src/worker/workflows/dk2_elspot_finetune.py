@@ -25,7 +25,6 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-import numpy as np
 import pydantic
 
 import mistralai.workflows as workflows
@@ -116,6 +115,7 @@ class FinetuneResult(pydantic.BaseModel):
 )
 async def fetch_finetune_data(window_days: int) -> FinetuneData:
     import httpx
+    import numpy as np
 
     now = datetime.now(timezone.utc)
     start = now - timedelta(days=window_days + 45)  # room for the 768 h context before the first origin
@@ -214,6 +214,8 @@ class _Series:
     """Aligned hourly index over the DK2 target plus all covariate sources."""
 
     def __init__(self, data: FinetuneData):
+        import numpy as np
+
         target = data.prices[TARGET_AREA]
         first = min(parse_hour(k) for k in target)
         last = max(parse_hour(k) for k in target)
@@ -245,6 +247,8 @@ def _cal_row(series: _Series, i: int) -> list[float]:
 
 def _ridge_fit_predict(series: _Series, values: np.ndarray, origin: int, future_idx: list[int]) -> dict[int, float]:
     """Walk-forward ridge on published hours only (t <= origin), 38 features like the app."""
+    import numpy as np
+
     rows, ys = [], []
     for i in range(origin + 1):
         if not np.isfinite(values[i]):
@@ -277,6 +281,8 @@ def _ridge_fit_predict(series: _Series, values: np.ndarray, origin: int, future_
 
 def build_known_covariates(series: _Series, origin: int, horizon: int, use_ridge: bool) -> np.ndarray:
     """The 13 ONNX covariate rows over CTX + horizon, app-faithful (buildOnnxInputs)."""
+    import numpy as np
+
     from timestral.covariate_encoding import target_encode
 
     L = CTX + horizon
@@ -320,6 +326,7 @@ def build_known_covariates(series: _Series, origin: int, horizon: int, use_ridge
 
 
 def build_origin_batch(series: _Series, origins: list[int], horizon: int, use_ridge: bool):
+    import numpy as np
     import torch
 
     ctx = np.full((len(origins), 1, CTX), np.nan, dtype=np.float32)
@@ -357,7 +364,8 @@ def pinball_loss(quantiles, y, levels):
     return torch.mean(torch.maximum(q * diff, (q - 1.0) * diff))
 
 
-def _eval_torch(forecaster, series: _Series, origins: list[int], use_ridge: bool) -> list[np.ndarray]:
+def _eval_torch(forecaster, series: _Series, origins: list[int], use_ridge: bool) -> list:
+    import numpy as np
     import torch
 
     preds = []
@@ -373,8 +381,9 @@ def _eval_torch(forecaster, series: _Series, origins: list[int], use_ridge: bool
     return preds
 
 
-async def _eval_ft1k_onnx(series: _Series, origins: list[int], use_ridge: bool) -> list[np.ndarray]:
+async def _eval_ft1k_onnx(series: _Series, origins: list[int], use_ridge: bool) -> list:
     import httpx
+    import numpy as np
     import onnxruntime as ort
 
     if not os.path.exists(FT1K_ONNX_PATH):
@@ -396,7 +405,9 @@ async def _eval_ft1k_onnx(series: _Series, origins: list[int], use_ridge: bool) 
     return preds
 
 
-def _metrics(preds: list[np.ndarray], series: _Series, origins: list[int], levels: tuple[float, ...]) -> ModelMetrics:
+def _metrics(preds: list, series: _Series, origins: list[int], levels: tuple[float, ...]) -> ModelMetrics:
+    import numpy as np
+
     day_err = [0.0] * 7
     day_act = [0.0] * 7
     tot_err = tot_act = 0.0
@@ -438,6 +449,7 @@ def _metrics(preds: list[np.ndarray], series: _Series, origins: list[int], level
     retry_policy_max_attempts=1,
 )
 async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneResult:
+    import numpy as np
     import torch
 
     torch.manual_seed(inp.seed)
