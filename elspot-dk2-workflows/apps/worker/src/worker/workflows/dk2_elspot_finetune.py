@@ -569,13 +569,17 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
 
     torch.manual_seed(inp.seed)
     np.random.seed(inp.seed)
-    torch.set_num_threads(max(1, os.cpu_count() or 1))
+    torch.set_num_threads(min(4, os.cpu_count() or 1))
+    import structlog
+
+    logger = structlog.get_logger("dk2-elspot-finetune")
     from timestral import TimestralForecaster
 
     if inp.variant not in ("noridge", "ridge"):
         raise ValueError("variant must be 'noridge' or 'ridge'")
     use_ridge = inp.variant == "ridge"
     series = _Series(data)
+    logger.info("data ready", hours=len(series.hours), last_actual=series.last_actual)
     min_origin = CTX  # need a full context
     max_origin = series.last_actual - TRAIN_H
     all_origins = list(range(min_origin, max_origin + 1, 24 * inp.origin_step_days))
@@ -596,6 +600,7 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
     opt = torch.optim.AdamW(model.parameters(), lr=inp.lr)
     train_log: list[dict[str, float]] = []
     t0 = time.time()
+    logger.info("training start", steps=inp.steps, train_origins=len(train_origins), threads=torch.get_num_threads())
     model.train()
     order = torch.randperm(len(train_origins)).repeat(math.ceil(inp.steps * inp.batch_size / max(1, len(train_origins))) + 1)
     for step_i in range(1, inp.steps + 1):
@@ -606,12 +611,14 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
-        if step_i % 50 == 0 or step_i == 1:
+        if step_i % 50 == 0 or step_i <= 10:
             train_log.append({"step": step_i, "loss": round(float(loss), 4), "sec": round(time.time() - t0, 1)})
+            logger.info("train step", step=step_i, loss=round(float(loss), 4), sec=round(time.time() - t0, 1))
     val_ctx, val_known, val_y = build_origin_batch(series, val_origins[:16], TRAIN_H, use_ridge)
     with torch.no_grad():
         vq = train_forward(forecaster, val_ctx, val_known, TRAIN_H)
         val_pin = float(pinball_loss(vq, val_y, levels))
+    logger.info("training done", sec=round(time.time() - t0, 1), val_pinball=round(val_pin, 4))
     model.eval()
 
     raw_forecaster = TimestralForecaster.from_pretrained(raw_dir, device="cpu", max_context=CTX)
@@ -619,8 +626,11 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
     ft_forecaster.model.load_state_dict(model.state_dict())
     ft_forecaster.model.eval()
 
+    logger.info("eval start", test_origins=len(test_origins))
     preds_raw = _eval_torch(raw_forecaster, series, test_origins, use_ridge)
+    logger.info("eval raw done", sec=round(time.time() - t0, 1))
     preds_ft = _eval_torch(ft_forecaster, series, test_origins, use_ridge)
+    logger.info("eval ft done", sec=round(time.time() - t0, 1))
     models: dict[str, ModelMetrics] = {
         "raw-28M": _metrics(preds_raw, series, test_origins, levels),
         f"ft{inp.steps}-{inp.variant}": _metrics(preds_ft, series, test_origins, levels),
