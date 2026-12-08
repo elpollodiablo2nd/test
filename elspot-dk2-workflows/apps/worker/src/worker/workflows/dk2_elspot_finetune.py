@@ -109,11 +109,6 @@ class FinetuneResult(pydantic.BaseModel):
     note: str
 
 
-@workflows.activity(
-    name="fetch-finetune-data",
-    start_to_close_timeout=timedelta(minutes=8),
-    retry_policy_max_attempts=2,
-)
 async def _energinet_chunk(chunk: datetime, chunk_end: datetime) -> list[dict]:
     """One DayAheadPrices request with Retry-After-aware backoff on 429/5xx (Energinet rate-limits)."""
     import asyncio
