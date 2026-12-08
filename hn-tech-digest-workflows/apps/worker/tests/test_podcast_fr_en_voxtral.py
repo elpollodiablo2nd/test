@@ -539,3 +539,26 @@ def test_stitch_order_fallback_unions_unmatched_overlap_labels():
     assert by_text["Merci L\u00e9na."] == by_text["Merci encore pour ce point."]
     # host label and guest label must end up as two distinct global labels
     assert len({s.speaker for s in merged}) == 2
+
+
+def test_title_from_url_strips_html_and_variant_suffix():
+    from worker.workflows.podcast_fr_en_voxtral import title_from_url
+
+    assert title_from_url(
+        "https://www.bfmtv.com/economie/replay-emissions/de-quoi-j-me-mail/olvid-la-messagerie-francaise-qui-defie-whats-app_EN-202612040450.html"
+    ) == "Olvid la messagerie francaise qui defie whats app"
+    assert title_from_url("https://podcast.ausha.co/in-security-we-trust/olvid-thomas-baigneres") == (
+        "Olvid thomas baigneres"
+    )
+
+
+def test_input_accepts_audio_url_override():
+    from worker.workflows.podcast_fr_en_voxtral import PodcastVoxtralInput
+
+    wf_input = PodcastVoxtralInput(
+        episode_page_url="https://www.bfmtv.com/economie/replay-emissions/de-quoi-j-me-mail/olvid-la-messagerie-francaise-qui-defie-whats-app_EN-202612040450.html",
+        audio_url="https://altice.simplecastaudio.com/x/episodes/y/audio/128/default.mp3",
+        episode_title="De Quoi J'me Mail - Olvid",
+    )
+    assert wf_input.audio_url.startswith("https://altice.simplecastaudio.com/")
+    assert wf_input.episode_title == "De Quoi J'me Mail - Olvid"

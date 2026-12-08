@@ -100,6 +100,8 @@ CONTEXT_BIAS = [
 
 class PodcastVoxtralInput(pydantic.BaseModel):
     episode_page_url: str = DEFAULT_EPISODE_PAGE_URL
+    audio_url: str | None = None  # direct media URL override (pages that block scraping, e.g. bfmtv.com)
+    episode_title: str | None = None  # title override used with audio_url
     recipient: str = DEFAULT_RECIPIENT
     host_voice_id: str = DEFAULT_HOST_VOICE_ID
     guest_voice_id: str = DEFAULT_GUEST_VOICE_ID
@@ -212,6 +214,15 @@ def path_slugs(url: str) -> tuple[str, str]:
     show = parts[0] if parts else ""
     episode = parts[1] if len(parts) > 1 else ""
     return show, episode
+
+
+def title_from_url(url: str) -> str:
+    """Human-readable title from a page URL's last path segment (strips .html and _XX-<id> suffixes)."""
+    parts = [p for p in urlparse(url).path.split("/") if p]
+    last = parts[-1] if parts else "episode"
+    last = re.sub(r"\.html?$", "", last)
+    last = re.sub(r"_[A-Z]{2}-\d+$", "", last)
+    return re.sub(r"[-_]+", " ", last).strip().capitalize() or "Episode"
 
 
 def extract_audio_candidates(html: str) -> list[str]:
@@ -1239,7 +1250,18 @@ class PodcastFrEnVoxtralWorkflow:
     async def run(self, input: PodcastVoxtralInput) -> PodcastVoxtralResult:
         if input.delivery not in ("git", "email", "both"):
             raise workflows.WorkflowError("invalid_delivery", non_retryable=True)
-        episode = await resolve_episode_audio(input.episode_page_url)
+        if input.audio_url:
+            show_slug, episode_slug = path_slugs(input.episode_page_url)
+            episode = PodcastEpisode(
+                page_url=input.episode_page_url,
+                show_slug=show_slug or "stream",
+                episode_slug=episode_slug or slugify(input.audio_url)[-24:],
+                title=input.episode_title or title_from_url(input.episode_page_url),
+                audio_url=input.audio_url,
+                duration_seconds=None,
+            )
+        else:
+            episode = await resolve_episode_audio(input.episode_page_url)
         segments = await transcribe_episode(episode)
         if input.max_segments > 0:
             segments = segments[: input.max_segments]
