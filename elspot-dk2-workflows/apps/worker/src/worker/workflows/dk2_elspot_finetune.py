@@ -114,7 +114,7 @@ class FinetuneResult(pydantic.BaseModel):
     start_to_close_timeout=timedelta(minutes=8),
     retry_policy_max_attempts=2,
 )
-async def _energinet_chunk(client, chunk: datetime, chunk_end: datetime) -> list[dict]:
+async def _energinet_chunk(chunk: datetime, chunk_end: datetime) -> list[dict]:
     """One DayAheadPrices request with Retry-After-aware backoff on 429/5xx (Energinet rate-limits)."""
     import asyncio
     import random
@@ -128,27 +128,28 @@ async def _energinet_chunk(client, chunk: datetime, chunk_end: datetime) -> list
         "sort": "TimeUTC asc",
         "limit": 60_000,
     }
-    for attempt in range(6):
-        try:
-            resp = await client.get(ENERGINET_DAY_AHEAD_URL, params=params)
-            if resp.status_code == 429 or resp.status_code >= 500:
-                retry_after = min(60.0, float(resp.headers.get("Retry-After", 5 * (attempt + 1))))
-                await asyncio.sleep(retry_after + random.uniform(0, 3))
-                continue
-            resp.raise_for_status()
-            return resp.json().get("records", [])
-        except httpx.HTTPStatusError:
-            if attempt == 5:
-                raise
-            await asyncio.sleep(5 * (attempt + 1) + random.uniform(0, 3))
+    async with httpx.AsyncClient(timeout=90.0) as client:
+        for attempt in range(6):
+            try:
+                resp = await client.get(ENERGINET_DAY_AHEAD_URL, params=params)
+                if resp.status_code == 429 or resp.status_code >= 500:
+                    retry_after = min(60.0, float(resp.headers.get("Retry-After", 5 * (attempt + 1))))
+                    await asyncio.sleep(retry_after + random.uniform(0, 3))
+                    continue
+                resp.raise_for_status()
+                return resp.json().get("records", [])
+            except httpx.HTTPStatusError:
+                if attempt == 5:
+                    raise
+                await asyncio.sleep(5 * (attempt + 1) + random.uniform(0, 3))
     return []
 
 
-async def _nordpool_day(client, day: datetime) -> list[dict]:
+async def _nordpool_day(day: datetime) -> list[dict]:
     """Fallback source: Nord Pool data-portal day-ahead API (per delivery day, DKK)."""
-    import httpx
-
     from zoneinfo import ZoneInfo
+
+    import httpx
 
     cet_day = day.astimezone(ZoneInfo("Europe/Copenhagen")).strftime("%Y-%m-%d")
     params = {
@@ -158,7 +159,8 @@ async def _nordpool_day(client, day: datetime) -> list[dict]:
         "currency": "DKK",
     }
     try:
-        resp = await client.get(NORDPOOL_URL, params=params)
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.get(NORDPOOL_URL, params=params)
         if resp.status_code != 200:
             return []
         out = []
@@ -187,15 +189,15 @@ async def fetch_finetune_data(window_days: int) -> FinetuneData:
         energinet_ok = True
         while chunk < now + timedelta(days=2):
             chunk_end = min(chunk + timedelta(days=60), now + timedelta(days=2))
+            records: list[dict] = []
             if energinet_ok:
-                records = await _energinet_chunk(client, chunk, chunk_end)
+                records = await _energinet_chunk(chunk, chunk_end)
                 if not records and chunk_end > chunk:
                     energinet_ok = False  # rate-limited or empty: fall back to Nord Pool per day
-            if not energinet_ok or not records:
-                records = []
+            if not records:
                 day = chunk
                 while day < chunk_end:
-                    records.extend(await _nordpool_day(client, day))
+                    records.extend(await _nordpool_day(day))
                     day += timedelta(days=1)
                     await asyncio.sleep(0.3)
             for rec in records:
