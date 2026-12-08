@@ -85,8 +85,8 @@ class FinetuneInput(pydantic.BaseModel):
 
 class FinetuneData(pydantic.BaseModel):
     prices: dict[str, dict[str, float]]  # area -> UTC hour key -> DKK/MWh
-    dk_weather: dict[str, list[float]]  # UTC hour key -> [wind10, temp, solar]
-    de_weather: dict[str, list[float]]  # UTC hour key -> [w100, w10, solar, temp, cloud, pres]
+    dk_weather: dict[str, list[float | None]]  # UTC hour key -> [wind10, temp, solar]; None = missing (NaN breaks JSON)
+    de_weather: dict[str, list[float | None]]  # UTC hour key -> [w100, w10, solar, temp, cloud, pres]
     fetched_at: str
 
 
@@ -214,29 +214,33 @@ async def fetch_finetune_data(window_days: int) -> FinetuneData:
     if len(prices[TARGET_AREA]) < (window_days + 30) * 24:
         raise RuntimeError(f"Energinet returned only {len(prices[TARGET_AREA])} hourly {TARGET_AREA} prices")
 
-    def parse_hourly(payload: dict, variables: tuple[str, ...]) -> dict[str, list[float]]:
+    def parse_hourly(payload: dict, variables: tuple[str, ...]) -> dict[str, list[float | None]]:
         hourly = payload.get("hourly", {})
         times = hourly.get("time", [])
         cols = [hourly.get(v, []) for v in variables]
-        out: dict[str, list[float]] = {}
+        out: dict[str, list[float | None]] = {}
         for i, raw in enumerate(times):
             hour = parse_hour(str(raw)).strftime("%Y-%m-%dT%H:00")
             out[hour] = [
-                round(float(c[i]), 4) if i < len(c) and c[i] is not None else float("nan")
+                round(float(c[i]), 4) if i < len(c) and c[i] is not None else None
                 for c in cols
             ]
         return out
 
-    def merge_multi(payloads: list[dict], variables: tuple[str, ...]) -> dict[str, list[float]]:
+    def merge_multi(payloads: list[dict], variables: tuple[str, ...]) -> dict[str, list[float | None]]:
         # Open-Meteo returns one value per point; average the points like the app's parseMulti.
-        merged: dict[str, list[list[float]]] = {}
+        merged: dict[str, list[list[float | None]]] = {}
         for payload in payloads:
             for hour, vals in parse_hourly(payload, variables).items():
                 merged.setdefault(hour, []).append(vals)
-        return {
-            h: [round(float(np.nanmean([v[i] for v in vals])), 4) for i in range(len(variables))]
-            for h, vals in merged.items()
-        }
+        out: dict[str, list[float | None]] = {}
+        for h, vals in merged.items():
+            row: list[float | None] = []
+            for i in range(len(variables)):
+                nums = [v[i] for v in vals if v[i] is not None]
+                row.append(round(float(np.mean(nums)), 4) if nums else None)
+            out[h] = row
+        return out
 
     archive_start = (now - timedelta(days=window_days + 45)).date().isoformat()
     archive_end = now.date().isoformat()
@@ -290,8 +294,17 @@ class _Series:
         self.dk2 = np.array([target.get(hour_key(h), float("nan")) for h in self.hours], dtype=np.float64)
         self.de = np.array([data.prices["DE"].get(hour_key(h), float("nan")) for h in self.hours], dtype=np.float64)
         self.se3 = np.array([data.prices["SE3"].get(hour_key(h), float("nan")) for h in self.hours], dtype=np.float64)
-        self.dk_wx = [data.dk_weather.get(hour_key(h)) for h in self.hours]
-        self.de_wx = [data.de_weather.get(hour_key(h)) for h in self.hours]
+        def _nan(v: float | None) -> float:
+            return float("nan") if v is None else float(v)
+
+        self.dk_wx = [
+            [ _nan(v) for v in w ] if (w := data.dk_weather.get(hour_key(h))) is not None else None
+            for h in self.hours
+        ]
+        self.de_wx = [
+            [ _nan(v) for v in w ] if (w := data.de_weather.get(hour_key(h))) is not None else None
+            for h in self.hours
+        ]
         finite = np.isfinite(self.dk2)
         self.last_actual = int(np.nonzero(finite)[0][-1]) if finite.any() else len(self.hours) - 1
 
