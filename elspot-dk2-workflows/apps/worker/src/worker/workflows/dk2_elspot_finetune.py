@@ -175,6 +175,11 @@ async def _nordpool_day(day: datetime) -> list[dict]:
         return []
 
 
+@workflows.activity(
+    name="fetch-finetune-data",
+    start_to_close_timeout=timedelta(minutes=8),
+    retry_policy_max_attempts=2,
+)
 async def fetch_finetune_data(window_days: int) -> FinetuneData:
     import asyncio
 
