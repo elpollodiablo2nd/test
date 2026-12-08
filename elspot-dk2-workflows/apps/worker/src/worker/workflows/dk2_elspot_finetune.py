@@ -43,14 +43,24 @@ FT1K_PART_URLS = [
     f"https://raw.githubusercontent.com/elpollodiablo2nd/el-forecast/vibe/elspot-fdroid-5fdea7/models/timestral-28m.part{i}"
     for i in range(4)
 ]
+# Raw mistralai/Timestral-28M checkpoint, committed as byte parts (the managed worker's HF CDN
+# egress is too slow for a cold 113 MB download); reassembled locally at run time.
+RAW_MODEL_DIR = "/tmp/timestral-28m-raw"
+RAW_PART_URLS = [
+    "https://raw.githubusercontent.com/elpollodiablo2nd/test/vibe/dk2-elspot-finetune-91a288"
+    f"/elspot-dk2-workflows/models/timestral-28m-raw.part{s}"
+    for s in ("aa", "ab", "ac", "ad")
+]
+RAW_CONFIG_URL = (
+    "https://raw.githubusercontent.com/elpollodiablo2nd/test/vibe/dk2-elspot-finetune-91a288"
+    "/elspot-dk2-workflows/models/timestral-28m-raw.config.json"
+)
 
 CTX = 768  # ONNX context (24 patches of 32)
 TRAIN_H = 48  # training horizon (recipe)
 EVAL_H = 168  # app horizon (7 days)
 N_COV = 13  # [wind, temp, solar, DE, SE3, de_windpw, de_wind10, de_solar, de_temp, de_cloud, de_pres, enc_hour, enc_weekday]
 PUBLISHED_H = 36  # neighbour day-ahead is published only to ~+36h past the origin
-MODEL_REPO = "mistralai/Timestral-28M"
-HF_CACHE_DIR = "/tmp/timestral-hf-cache"
 FT1K_ONNX_PATH = "/tmp/timestral-28m.ft1k.onnx"
 HOUR = timedelta(hours=1)
 
@@ -418,6 +428,31 @@ def build_origin_batch(series: _Series, origins: list[int], horizon: int, use_ri
     return torch.as_tensor(ctx), torch.as_tensor(known), torch.as_tensor(y)
 
 
+async def _ensure_raw_model() -> str:
+    """Download the raw 28M checkpoint parts from GitHub (fast CDN) and reassemble them."""
+    import os
+
+    import httpx
+
+    os.makedirs(RAW_MODEL_DIR, exist_ok=True)
+    weights = os.path.join(RAW_MODEL_DIR, "model.safetensors")
+    config = os.path.join(RAW_MODEL_DIR, "config.json")
+    if not (os.path.exists(weights) and os.path.exists(config)):
+        async with httpx.AsyncClient(timeout=600.0, follow_redirects=True) as client:
+            blob = b""
+            for url in RAW_PART_URLS:
+                r = await client.get(url)
+                r.raise_for_status()
+                blob += r.content
+            with open(weights, "wb") as f:
+                f.write(blob)
+            r = await client.get(RAW_CONFIG_URL)
+            r.raise_for_status()
+            with open(config, "wb") as f:
+                f.write(r.content)
+    return RAW_MODEL_DIR
+
+
 def train_forward(forecaster, context, known, horizon):
     """Single DHF block forward (grad-enabled): (B,1,CTX) + (B,13,CTX+H) -> (B,1,H,Q)."""
     import math as _math
@@ -552,7 +587,8 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
     stride = max(1, inp.eval_step_days // inp.origin_step_days)
     test_origins = test_pool[::stride]
 
-    forecaster = TimestralForecaster.from_pretrained(MODEL_REPO, device="cpu", cache_dir=HF_CACHE_DIR)
+    raw_dir = await _ensure_raw_model()
+    forecaster = TimestralForecaster.from_pretrained(raw_dir, device="cpu", max_context=CTX)
     levels = tuple(forecaster.quantile_levels)
     model = forecaster.model
 
@@ -578,8 +614,8 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
         val_pin = float(pinball_loss(vq, val_y, levels))
     model.eval()
 
-    raw_forecaster = TimestralForecaster.from_pretrained(MODEL_REPO, device="cpu", cache_dir=HF_CACHE_DIR)
-    ft_forecaster = TimestralForecaster.from_pretrained(MODEL_REPO, device="cpu", cache_dir=HF_CACHE_DIR)
+    raw_forecaster = TimestralForecaster.from_pretrained(raw_dir, device="cpu", max_context=CTX)
+    ft_forecaster = TimestralForecaster.from_pretrained(raw_dir, device="cpu", max_context=CTX)
     ft_forecaster.model.load_state_dict(model.state_dict())
     ft_forecaster.model.eval()
 
