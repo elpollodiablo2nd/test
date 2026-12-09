@@ -91,6 +91,7 @@ class FinetuneInput(pydantic.BaseModel):
     val_frac: float = 0.15  # remainder is the held-out test slice
     origin_step_days: int = 2
     eval_step_days: int = 7
+    bench: bool = False  # time one inference + one training step and return
 
 
 class FinetuneData(pydantic.BaseModel):
@@ -598,6 +599,38 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
 
     ctx_tr, known_tr, y_tr = build_origin_batch(series, train_origins, TRAIN_H, use_ridge)
     opt = torch.optim.AdamW(model.parameters(), lr=inp.lr)
+    if inp.bench:
+        t = time.time()
+        with torch.inference_mode():
+            forecaster.forecast(
+                ctx_tr[:1].numpy(), prediction_length=24,
+                known_covariates=known_tr[:1, :, : CTX + 24].numpy(),
+                symmetric_averaging=True, clip_nonnegative=False,
+            )
+        t_fc24 = time.time() - t
+        t = time.time()
+        q = train_forward(forecaster, ctx_tr[:1], known_tr[:1], TRAIN_H)
+        loss = pinball_loss(q, y_tr[:1], levels)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        t_step_b1 = time.time() - t
+        t = time.time()
+        q = train_forward(forecaster, ctx_tr[:4], known_tr[:4], TRAIN_H)
+        loss = pinball_loss(q, y_tr[:4], levels)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        t_step_b4 = time.time() - t
+        logger.info("bench done", fc24_s=round(t_fc24, 1), step_b1_s=round(t_step_b1, 1), step_b4_s=round(t_step_b4, 1))
+        return FinetuneResult(
+            variant=inp.variant, window_days=inp.window_days, steps=inp.steps,
+            split={"train": len(train_origins), "val": len(val_origins), "test": len(test_origins)},
+            train_log=[], val_pinball={},
+            models={},
+            note=(f"bench: forecast_h24={t_fc24:.1f}s train_step_b1={t_step_b1:.1f}s "
+                  f"train_step_b4={t_step_b4:.1f}s threads={torch.get_num_threads()}"),
+        )
     train_log: list[dict[str, float]] = []
     t0 = time.time()
     logger.info("training start", steps=inp.steps, train_origins=len(train_origins), threads=torch.get_num_threads())
