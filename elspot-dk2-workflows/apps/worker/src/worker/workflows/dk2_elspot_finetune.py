@@ -31,6 +31,9 @@ import mistralai.workflows as workflows
 
 ENERGINET_DAY_AHEAD_URL = "https://api.energidataservice.dk/dataset/DayAheadPrices"
 NORDPOOL_URL = "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices"
+ENERGY_CHARTS_URL = "https://api.energy-charts.info/price"
+EUR_DKK = 7.6002  # median overlap FX, same as the ft1k recipe (elspot-dk2/README.md)
+EC_BZN = {"DK2": "DK2", "DE": "DE-LU", "SE3": "SE3"}
 OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 PRICE_AREAS = ("DK2", "DE", "SE3")
@@ -182,6 +185,28 @@ async def _nordpool_day(day: datetime) -> list[dict]:
         return []
 
 
+async def _energycharts_chunk(client, chunk: datetime, chunk_end: datetime) -> list[dict]:
+    """energy-charts.info price API (EUR/MWh, keyless) for long windows; covers 2023-07 -> now.
+    Same source the ft1k recipe used; EUR -> DKK at the median overlap FX."""
+    out: list[dict] = []
+    for area, bzn in EC_BZN.items():
+        resp = await client.get(ENERGY_CHARTS_URL, params={
+            "bzn": bzn, "start": chunk.date().isoformat(), "end": chunk_end.date().isoformat(),
+        })
+        if resp.status_code != 200:
+            continue
+        data = resp.json()
+        for t, p in zip(data.get("unix_seconds") or [], data.get("price") or []):
+            if p is None:
+                continue
+            out.append({
+                "TimeUTC": datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "DayAheadPriceDKK": round(float(p) * EUR_DKK, 4),
+                "PriceArea": area,
+            })
+    return out
+
+
 @workflows.activity(
     name="fetch-finetune-data",
     start_to_close_timeout=timedelta(minutes=8),
@@ -196,35 +221,48 @@ async def fetch_finetune_data(window_days: int) -> FinetuneData:
     now = datetime.now(timezone.utc)
     start = now - timedelta(days=window_days + 45)  # room for the 768 h context before the first origin
     buckets: dict[str, dict[str, list[float]]] = {a: {} for a in PRICE_AREAS}
-    async with httpx.AsyncClient(timeout=90.0) as client:
-        chunk = start
-        energinet_ok = True
-        while chunk < now + timedelta(days=2):
-            chunk_end = min(chunk + timedelta(days=60), now + timedelta(days=2))
-            records: list[dict] = []
-            if energinet_ok:
-                records = await _energinet_chunk(chunk, chunk_end)
-                if not records and chunk_end > chunk:
-                    energinet_ok = False  # rate-limited or empty: fall back to Nord Pool per day
-            if not records:
-                day = chunk
-                while day < chunk_end:
-                    records.extend(await _nordpool_day(day))
-                    day += timedelta(days=1)
-                    await asyncio.sleep(0.3)
-            for rec in records:
-                area = rec.get("PriceArea")
-                raw, price = rec.get("TimeUTC"), rec.get("DayAheadPriceDKK")
-                if area in buckets and raw and price is not None:
-                    hour = parse_hour(str(raw)).replace(minute=0, second=0, microsecond=0)
-                    buckets[area].setdefault(hour_key(hour), []).append(float(price))
-            chunk = chunk_end
+    use_ec = window_days > 400  # Energinet/Nord Pool history is shallow; energy-charts covers 2023-07 -> now
+    if use_ec:
+        # one request per area for the whole window (chunked calls get rate-limited)
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            records = await _energycharts_chunk(client, start, now + timedelta(days=2))
+        for rec in records:
+            area = rec.get("PriceArea")
+            raw, price = rec.get("TimeUTC"), rec.get("DayAheadPriceDKK")
+            if area in buckets and raw and price is not None:
+                hour = parse_hour(str(raw)).replace(minute=0, second=0, microsecond=0)
+                buckets[area].setdefault(hour_key(hour), []).append(float(price))
+    else:
+        async with httpx.AsyncClient(timeout=90.0) as client:
+            chunk = start
+            energinet_ok = True
+            while chunk < now + timedelta(days=2):
+                chunk_end = min(chunk + timedelta(days=60), now + timedelta(days=2))
+                records: list[dict] = []
+                if energinet_ok:
+                    records = await _energinet_chunk(chunk, chunk_end)
+                    if not records and chunk_end > chunk:
+                        energinet_ok = False  # rate-limited or empty: fall back to Nord Pool per day
+                if not records:
+                    day = chunk
+                    while day < chunk_end:
+                        records.extend(await _nordpool_day(day))
+                        day += timedelta(days=1)
+                        await asyncio.sleep(0.3)
+                for rec in records:
+                    area = rec.get("PriceArea")
+                    raw, price = rec.get("TimeUTC"), rec.get("DayAheadPriceDKK")
+                    if area in buckets and raw and price is not None:
+                        hour = parse_hour(str(raw)).replace(minute=0, second=0, microsecond=0)
+                        buckets[area].setdefault(hour_key(hour), []).append(float(price))
+                chunk = chunk_end
     prices = {
         area: {h: round(sum(v) / len(v), 4) for h, v in sorted(hours.items())}
         for area, hours in buckets.items()
     }
-    if len(prices[TARGET_AREA]) < (window_days + 30) * 24:
-        raise RuntimeError(f"Energinet returned only {len(prices[TARGET_AREA])} hourly {TARGET_AREA} prices")
+    min_hours = int((window_days + 30) * 24 * (0.85 if use_ec else 1.0))
+    if len(prices[TARGET_AREA]) < min_hours:
+        raise RuntimeError(f"price source returned only {len(prices[TARGET_AREA])} hourly {TARGET_AREA} prices")
 
     def parse_hourly(payload: dict, variables: tuple[str, ...]) -> dict[str, list[float | None]]:
         hourly = payload.get("hourly", {})
@@ -571,7 +609,7 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
 
     torch.manual_seed(inp.seed)
     np.random.seed(inp.seed)
-    torch.set_num_threads(min(4, os.cpu_count() or 1))
+    torch.set_num_threads(int(os.environ.get("FINETUNE_THREADS", min(4, os.cpu_count() or 1))))
     import structlog
 
     logger = structlog.get_logger("dk2-elspot-finetune")
@@ -600,6 +638,10 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
 
     ctx_tr, known_tr, y_tr = build_origin_batch(series, train_origins, TRAIN_H, use_ridge)
     opt = torch.optim.AdamW(model.parameters(), lr=inp.lr)
+    from safetensors.torch import save_file as _save_file
+
+    raw_ckpt = f"/tmp/finetune-raw-{inp.variant}.safetensors"
+    _save_file(model.state_dict(), raw_ckpt)  # pristine weights, reloaded for raw eval to bound memory
     if inp.bench:
         torch.set_num_threads(1)
         os.environ["OMP_WAIT_POLICY"] = "PASSIVE"
@@ -650,22 +692,28 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
         if step_i % 50 == 0 or step_i <= 10:
             train_log.append({"step": step_i, "loss": round(float(loss), 4), "sec": round(time.time() - t0, 1)})
             logger.info("train step", step=step_i, loss=round(float(loss), 4), sec=round(time.time() - t0, 1))
-    val_ctx, val_known, val_y = build_origin_batch(series, val_origins[:16], TRAIN_H, use_ridge)
+    val_ctx, val_known, val_y = build_origin_batch(series, val_origins[:4], TRAIN_H, use_ridge)  # small batch: bounds activation memory
     with torch.no_grad():
         vq = train_forward(forecaster, val_ctx, val_known, TRAIN_H)
         val_pin = float(pinball_loss(vq, val_y, levels))
     logger.info("training done", sec=round(time.time() - t0, 1), val_pinball=round(val_pin, 4))
     model.eval()
+    del opt, ctx_tr, known_tr, y_tr, val_ctx, val_known, val_y  # free optimizer + batch tensors before eval
+    import gc
 
-    raw_forecaster = TimestralForecaster.from_pretrained(raw_dir, device="cpu", max_context=CTX)
-    ft_forecaster = TimestralForecaster.from_pretrained(raw_dir, device="cpu", max_context=CTX)
-    ft_forecaster.model.load_state_dict(model.state_dict())
-    ft_forecaster.model.eval()
+    gc.collect()
+
+    from safetensors.torch import load_file as _load_file
+
+    eval_forecaster = TimestralForecaster.from_pretrained(raw_dir, device="cpu", max_context=CTX)
+    eval_forecaster.model.load_state_dict(_load_file(raw_ckpt))
+    eval_forecaster.model.eval()
 
     logger.info("eval start", test_origins=len(test_origins))
-    preds_raw = _eval_torch(raw_forecaster, series, test_origins, use_ridge)
+    preds_raw = _eval_torch(eval_forecaster, series, test_origins, use_ridge)
     logger.info("eval raw done", sec=round(time.time() - t0, 1))
-    preds_ft = _eval_torch(ft_forecaster, series, test_origins, use_ridge)
+    eval_forecaster.model.load_state_dict(model.state_dict())
+    preds_ft = _eval_torch(eval_forecaster, series, test_origins, use_ridge)
     logger.info("eval ft done", sec=round(time.time() - t0, 1))
     models: dict[str, ModelMetrics] = {
         "raw-28M": _metrics(preds_raw, series, test_origins, levels),
