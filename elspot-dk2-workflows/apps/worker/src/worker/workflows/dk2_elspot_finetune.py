@@ -600,6 +600,8 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
     ctx_tr, known_tr, y_tr = build_origin_batch(series, train_origins, TRAIN_H, use_ridge)
     opt = torch.optim.AdamW(model.parameters(), lr=inp.lr)
     if inp.bench:
+        torch.set_num_threads(1)
+        os.environ["OMP_WAIT_POLICY"] = "PASSIVE"
         t = time.time()
         with torch.inference_mode():
             forecaster.forecast(
