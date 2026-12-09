@@ -92,6 +92,7 @@ class FinetuneInput(pydantic.BaseModel):
     origin_step_days: int = 2
     eval_step_days: int = 7
     bench: bool = False  # time one inference + one training step and return
+    save_dir: str | None = None  # if set, dump the fine-tuned state_dict and per-origin predictions (npz)
 
 
 class FinetuneData(pydantic.BaseModel):
@@ -671,6 +672,7 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
         f"ft{inp.steps}-{inp.variant}": _metrics(preds_ft, series, test_origins, levels),
     }
     note = ""
+    preds_ft1k = None
     try:
         try:
             import onnxruntime  # noqa: F401
@@ -683,6 +685,20 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
         models["ft1k-28M"] = _metrics(preds_ft1k, series, test_origins, levels)
     except Exception as e:  # ft1k ONNX eval is best-effort
         note = f"ft1k ONNX eval skipped: {e}"
+    if inp.save_dir:
+        import numpy as np
+        from safetensors.torch import save_file
+
+        os.makedirs(inp.save_dir, exist_ok=True)
+        save_file(model.state_dict(), os.path.join(inp.save_dir, f"ft{inp.steps}-{inp.variant}.safetensors"))
+        np.savez(
+            os.path.join(inp.save_dir, f"preds-{inp.variant}.npz"),
+            origins=np.asarray(test_origins),
+            actual=np.stack([series.dk2[o + 1 : o + 1 + EVAL_H] for o in test_origins]),
+            raw=np.stack(preds_raw), ft=np.stack(preds_ft),
+            ft1k=np.stack(preds_ft1k) if preds_ft1k is not None else np.full((len(test_origins), EVAL_H, 21), np.nan),
+        )
+        logger.info("artifacts saved", dir=inp.save_dir)
     return FinetuneResult(
         variant=inp.variant,
         window_days=inp.window_days,
