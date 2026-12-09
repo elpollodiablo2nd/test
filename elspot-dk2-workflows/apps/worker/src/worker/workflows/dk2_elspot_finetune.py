@@ -672,10 +672,13 @@ async def finetune_and_eval(data: FinetuneData, inp: FinetuneInput) -> FinetuneR
     }
     note = ""
     try:
-        subprocess.run(
-            ["uv", "pip", "install", "--python", sys.executable, "onnxruntime"],
-            check=True, capture_output=True, timeout=600,
-        )
+        try:
+            import onnxruntime  # noqa: F401
+        except ImportError:
+            subprocess.run(
+                ["uv", "pip", "install", "--python", sys.executable, "onnxruntime"],
+                check=True, capture_output=True, timeout=600,
+            )
         preds_ft1k = await _eval_ft1k_onnx(series, test_origins, use_ridge)
         models["ft1k-28M"] = _metrics(preds_ft1k, series, test_origins, levels)
     except Exception as e:  # ft1k ONNX eval is best-effort
