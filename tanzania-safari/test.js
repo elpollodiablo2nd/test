@@ -116,6 +116,31 @@ test('formatCoord bruger fem decimaler', () => {
   eq(D.formatCoord(-2.314583, 34.838312), '-2.31458, 34.83831');
 });
 
+test('sightingsWithCoords filtrerer observationer uden gyldig GPS', () => {
+  const state = { sightings: [
+    { id: 'a', lat: -2.3, lng: 34.8 },
+    { id: 'b', lat: null, lng: null },
+    { id: 'c' },
+    { id: 'd', lat: 91, lng: 0 },          // ugyldig breddegrad
+    { id: 'e', lat: -7.7, lng: 37.9 }
+  ] };
+  eq(D.sightingsWithCoords(state).map(s => s.id).join(','), 'a,e');
+  eq(D.sightingsWithCoords({ sightings: [] }).length, 0);
+});
+
+test('routePoints returnerer kronologiske [lat, lng]-par', () => {
+  const state = { sightings: [
+    { id: 'a', lat: -2.3, lng: 34.8, ts: 300 },
+    { id: 'b', lat: null, lng: null, ts: 100 },
+    { id: 'c', lat: -3.2, lng: 35.5, ts: 100 },
+    { id: 'd', lat: -7.7, lng: 37.9, ts: 200 }
+  ] };
+  const pts = D.routePoints(state);
+  eq(pts.length, 3);
+  eq(JSON.stringify(pts[0]), JSON.stringify([-3.2, 35.5]), 'ældste først');
+  eq(JSON.stringify(pts[2]), JSON.stringify([-2.3, 34.8]), 'nyeste sidst');
+});
+
 test('formatTime bruger dansk 24-timers ur', () => {
   const morning = new Date(2026, 0, 18, 10, 18).getTime();
   const evening = new Date(2026, 0, 18, 17, 6).getTime();

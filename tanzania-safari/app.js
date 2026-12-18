@@ -58,9 +58,12 @@
     speciesCat: 'all',
     speciesQuery: '',
     speciesPark: null,
-    lodgeFilter: 'all',
     selectedPark: 'serengeti',
     parkPickerOpen: false,
+    mapLayers: { sightings: true, lodges: true, camps: true },
+    mapBase: 'sat',         // 'sat' (Esri World_Imagery) | 'map' (Esri World_Street_Map)
+    mapView: null,        // {center:[lat,lng], zoom} — bevares på tværs af renders
+    mePos: null,          // [lat, lng] fra "find mig"
     data: { spotted: {}, sightings: [] }
   };
 
@@ -281,34 +284,36 @@
 
   function viewMap() {
     var park = D.getPark(state.selectedPark) || D.PARKS[0];
-    var list = D.filterLodgings(D.lodgingsByPark(park.id), state.lodgeFilter);
-    var html = '<div class="screen">' +
-      '<div class="kicker">Navigation</div>' +
-      '<h1 class="title">Parkkort</h1>' +
-      '<button class="park-select' + (state.parkPickerOpen ? ' open' : '') + '" data-action="toggle-park-picker">' +
-      ICONS.map(22) + '<span class="grow">' + esc(park.name) + '</span><span class="chev">' + ICONS.chevDown() + '</span></button>';
-    if (state.parkPickerOpen) {
-      html += '<div class="card" style="margin-bottom:14px;padding:8px">';
-      D.PARKS.forEach(function (p) {
-        html += '<button class="species-picker-item' + (p.id === park.id ? ' selected' : '') + '" data-action="select-park" data-id="' + p.id + '" style="margin-bottom:6px">' +
-          '<div><div class="n">' + esc(p.name) + '</div><div class="l" style="font-style:normal">' + esc(p.size) + ' · ' + esc(p.tag) + '</div></div></button>';
-      });
-      html += '</div>';
-    }
-    var filters = [['all', 'Alle'], ['favourites', 'Favoritter'], ['lodges', 'Lodges'], ['camps', 'Camps']];
-    html += '<div class="chips">';
-    filters.forEach(function (f) {
-      html += '<button class="chip' + (state.lodgeFilter === f[0] ? ' active' : '') + '" data-action="lodge-filter" data-id="' + f[0] + '">' +
-        (f[0] === 'favourites' ? ICONS.heart(13) : '') + f[1] + '</button>';
-    });
-    html += '</div>';
-    if (!list.length) {
-      html += '<div class="empty-state">' + ICONS.map(40) + '<div class="big">Ingen resultater</div><div>Ingen match i ' + esc(park.name) + '.</div></div>';
-    } else {
-      list.forEach(function (l) { html += lodgeRow(l); });
-    }
-    html += '<div class="detail-section"><h3>Om denne park</h3>' +
-      '<button class="btn btn-ghost btn-block" data-action="open-park" data-id="' + park.id + '">Parkguide og bedste arter ' + ICONS.chev(16) + '</button></div>' +
+    var noGps = (state.data.sightings || []).length - D.sightingsWithCoords(state.data).length;
+    var html = '<div class="screen map-screen">' +
+      '<div class="map-wrap" id="map-wrap">' +
+      '<div id="map"></div>' +
+      '<div class="map-topbar">' +
+      '<button class="park-select map-park-select' + (state.parkPickerOpen ? ' open' : '') + '" data-action="toggle-park-picker">' +
+      ICONS.map(20) + '<span class="grow">' + esc(park.name) + '</span><span class="chev">' + ICONS.chevDown() + '</span></button>' +
+      '<div class="chips map-chips">' +
+      '<button class="chip' + (state.mapBase === 'sat' ? ' active' : '') + '" data-action="map-base" data-id="sat">' + ICONS.image(14) + ' Satellit</button>' +
+      '<button class="chip' + (state.mapBase === 'map' ? ' active' : '') + '" data-action="map-base" data-id="map">' + ICONS.map(14) + ' Kort</button>' +
+      '<button class="chip' + (state.mapLayers.sightings ? ' active' : '') + '" data-action="map-layer" data-id="sightings">' + ICONS.paw(14) + ' Observationer</button>' +
+      '<button class="chip' + (state.mapLayers.lodges ? ' active' : '') + '" data-action="map-layer" data-id="lodges">' + ICONS.home(14) + ' Lodges</button>' +
+      '<button class="chip' + (state.mapLayers.camps ? ' active' : '') + '" data-action="map-layer" data-id="camps">' + ICONS.tent(14) + ' Camps</button>' +
+      '</div>' +
+      (state.parkPickerOpen ?
+        '<div class="map-picker-card">' +
+        D.PARKS.map(function (p) {
+          return '<button class="species-picker-item' + (p.id === park.id ? ' selected' : '') + '" data-action="select-park" data-id="' + p.id + '" style="margin-bottom:6px">' +
+            '<div><div class="n">' + esc(p.name) + '</div><div class="l" style="font-style:normal">' + esc(p.size) + ' · ' + esc(p.tag) + '</div></div></button>';
+        }).join('') +
+        '</div>' : '') +
+      (noGps > 0 ? '<div class="map-note">' + noGps + ' ' + (noGps === 1 ? 'observation' : 'observationer') + ' uden GPS vises ikke på kortet</div>' : '') +
+      '<div class="map-offline-badge" id="map-offline-badge" style="display:none">Offline — viser gemte fliser</div>' +
+      '</div>' +
+      '<div class="map-controls">' +
+      '<button class="map-btn" data-action="map-zoom-in" aria-label="Zoom ind">+</button>' +
+      '<button class="map-btn" data-action="map-zoom-out" aria-label="Zoom ud">−</button>' +
+      '<button class="map-btn" data-action="map-locate" aria-label="Find min position">' + ICONS.locate(22) + '</button>' +
+      '</div>' +
+      '</div>' +
       '</div>';
     return html;
   }
@@ -476,6 +481,7 @@
 
   /* ---------------- render ---------------- */
   function render() {
+    teardownMap();
     var html = '';
     if (state.view) {
       if (state.view.type === 'park') html = viewParkDetail(state.view.id);
@@ -487,6 +493,15 @@
     else html = viewJournal();
     app.innerHTML = html + bottomNav();
     hydratePhotos();
+    if (state.tab === 'map' && !state.view) {
+      var wrap = document.getElementById('map-wrap');
+      var nav = app.querySelector('.bottom-nav');
+      if (wrap) {
+        wrap.style.height = Math.max(300, window.innerHeight - (nav ? nav.offsetHeight : 0)) + 'px';
+      }
+      updateOfflineBadge();
+      requestAnimationFrame(initMap);
+    }
   }
 
   function hydratePhotos() {
@@ -508,6 +523,362 @@
         else if (sp2) large.innerHTML = speciesImg(sp2, 'detail-hero');
       });
     }
+  }
+
+  /* ---------------- kort (Leaflet + offline-fliser) ---------------- */
+  var mapInstance = null;
+  var tileLayerInstance = null;
+  var mapLayers = { parks: null, lodges: null, sightings: null, route: null, me: null };
+  var bundledTilesPromise = null;
+  var bundledTiles = null;      // Set of "z/x/y" fra manifest.json
+  var tileMemCache = {};        // key -> objectURL
+  var tileErrorShown = false;
+  var TILE_DB = 'tansaf-tiles';
+  var TILE_STORE = 'tiles';
+  var TILE_CACHE_MAX = 1500;
+
+  function teardownMap() {
+    if (mapInstance) {
+      try { mapInstance.remove(); } catch (e) {}
+      mapInstance = null;
+      tileLayerInstance = null;
+    }
+    mapLayers = { parks: null, lodges: null, sightings: null, route: null, me: null };
+  }
+
+  /* --- flise-cache i IndexedDB: fliser set online virker offline senere --- */
+  var tileDbPromise = null;
+  function tileDb() {
+    if (!window.indexedDB) return Promise.resolve(null);
+    if (!tileDbPromise) {
+      tileDbPromise = new Promise(function (resolve) {
+        try {
+          var req = indexedDB.open(TILE_DB, 1);
+          req.onupgradeneeded = function () {
+            var store = req.result.createObjectStore(TILE_STORE);
+            store.createIndex('t', 't');
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    }
+    return tileDbPromise;
+  }
+
+  function tileCacheGet(key) {
+    return tileDb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var req = db.transaction(TILE_STORE, 'readonly').objectStore(TILE_STORE).get(key);
+          req.onsuccess = function () { resolve(req.result ? req.result.b : null); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    });
+  }
+
+  function tileCachePut(key, blob) {
+    return tileDb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(TILE_STORE, 'readwrite');
+          tx.objectStore(TILE_STORE).put({ b: blob, t: Date.now() }, key);
+          tx.oncomplete = function () { pruneTileCache(db).then(resolve, resolve); };
+          tx.onerror = function () { resolve(); };
+        } catch (e) { resolve(); }
+      });
+    });
+  }
+
+  function pruneTileCache(db) {
+    return new Promise(function (resolve) {
+      try {
+        var tx = db.transaction(TILE_STORE, 'readwrite');
+        var store = tx.objectStore(TILE_STORE);
+        var countReq = store.count();
+        countReq.onsuccess = function () {
+          if (countReq.result <= TILE_CACHE_MAX) { resolve(); return; }
+          var removed = 0;
+          var cursorReq = store.index('t').openCursor();
+          cursorReq.onsuccess = function () {
+            var cursor = cursorReq.result;
+            if (cursor && removed < 300) { cursor.delete(); removed++; cursor.continue(); }
+            else resolve();
+          };
+          cursorReq.onerror = function () { resolve(); };
+        };
+        countReq.onerror = function () { resolve(); };
+        tx.oncomplete = function () { resolve(); };
+      } catch (e) { resolve(); }
+    });
+  }
+
+  /* --- offline-først fliselag: cache → medfølgende fliser → netværk (og cache) --- */
+  var TILE_BASES = {
+    sat: {
+      service: 'World_Imagery',
+      attribution: '&copy; Esri, Maxar, Earthstar Geographics'
+    },
+    map: {
+      service: 'World_Street_Map',
+      attribution: '&copy; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragydere'
+    }
+  };
+
+  // Esri REST tile URL: note the {z}/{y}/{x} order
+  function esriTileUrl(base, coords) {
+    return 'https://server.arcgisonline.com/ArcGIS/rest/services/' +
+      TILE_BASES[base].service + '/MapServer/tile/' + coords.z + '/' + coords.y + '/' + coords.x;
+  }
+
+  function loadTileImage(fullKey, coords, img, base) {
+    if (tileMemCache[fullKey]) { img.src = tileMemCache[fullKey]; return Promise.resolve(); }
+    return tileCacheGet(fullKey).then(function (blob) {
+      if (blob) {
+        var url = URL.createObjectURL(blob);
+        tileMemCache[fullKey] = url;
+        img.src = url;
+        return;
+      }
+      if (bundledTiles && bundledTiles.has(fullKey)) {
+        img.src = 'assets/tiles/' + fullKey + '.jpg';
+        return;
+      }
+      if (typeof fetch !== 'function') throw new Error('netværk utilgængeligt');
+      return fetch(esriTileUrl(base, coords)).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.blob();
+      }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        tileMemCache[fullKey] = url;
+        img.src = url;
+        tileCachePut(fullKey, blob).catch(function () {});
+      });
+    });
+  }
+
+  function createOfflineTileLayer(base) {
+    var OfflineTiles = L.GridLayer.extend({
+      createTile: function (coords, done) {
+        var img = document.createElement('img');
+        img.alt = '';
+        img.setAttribute('role', 'presentation');
+        var fullKey = base + '/' + coords.z + '/' + coords.x + '/' + coords.y;
+        img.dataset.tileKey = fullKey;
+        var finished = false;
+        function finish(err) {
+          if (finished) return;
+          finished = true;
+          done(err, img);
+        }
+        img.onload = function () { finish(null); };
+        img.onerror = function () { finish(new Error('flis fejlede: ' + fullKey)); };
+        loadTileImage(fullKey, coords, img, base).catch(function (err) { finish(err); });
+        return img;
+      }
+    });
+    var layer = new OfflineTiles({
+      minZoom: 3,
+      maxZoom: 19,
+      attribution: TILE_BASES[base].attribution
+    });
+    layer.on('tileerror', function () {
+      if (!tileErrorShown) {
+        tileErrorShown = true;
+        toast('Nogle kortfliser kunne ikke indlæses — de vises, når du har internet');
+      }
+    });
+    layer.on('tileunload', function (e) {
+      var tile = e.tile;
+      if (!tile) return;
+      var key = tile.dataset ? tile.dataset.tileKey : null;
+      if (key && tileMemCache[key]) {
+        try { URL.revokeObjectURL(tileMemCache[key]); } catch (err) {}
+        delete tileMemCache[key];
+      }
+    });
+    return layer;
+  }
+
+  function loadBundledManifest() {
+    if (bundledTilesPromise) return bundledTilesPromise;
+    bundledTiles = new Set();
+    if (typeof fetch !== 'function') { bundledTilesPromise = Promise.resolve(); return bundledTilesPromise; }
+    bundledTilesPromise = fetch('assets/tiles/manifest.json')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) {
+        if (m && m.tiles) m.tiles.forEach(function (t) { bundledTiles.add(t); });
+      })
+      .catch(function () {});
+    return bundledTilesPromise;
+  }
+
+  function msIcon(className, html, size) {
+    return L.divIcon({
+      className: 'ms-divicon',
+      html: '<div class="ms-marker ' + className + '">' + html + '</div>',
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      popupAnchor: [0, -size / 2 - 2]
+    });
+  }
+
+  function sightingPopupHtml(s, sp) {
+    var park = D.getPark(s.parkId);
+    var img = (s.photoKey && photoCache[s.photoKey]) ? photoCache[s.photoKey] : 'assets/img/' + sp.id + '.jpg';
+    return '<div class="map-popup">' +
+      '<img class="mp-img" src="' + esc(img) + '" alt="">' +
+      '<div class="mp-title">' + esc(sp.name) + (sp.bigFive ? ' ' + ICONS.trophy(13) : '') + '</div>' +
+      '<div class="mp-sub">' + D.formatDate(s.ts) + ' kl. ' + D.formatTime(s.ts) + (park ? ' · ' + esc(park.name) : '') + '</div>' +
+      '<div class="mp-coords">' + D.formatCoord(s.lat, s.lng) + '</div>' +
+      '<button class="mp-btn" data-action="open-sighting" data-id="' + s.id + '">Åbn observation</button>' +
+      '</div>';
+  }
+
+  function refreshMapMarkers() {
+    if (!mapInstance || !window.L) return;
+    Object.keys(mapLayers).forEach(function (k) {
+      if (mapLayers[k]) { try { mapInstance.removeLayer(mapLayers[k]); } catch (e) {} mapLayers[k] = null; }
+    });
+
+    // Parker
+    mapLayers.parks = L.layerGroup();
+    D.PARKS.forEach(function (p) {
+      var m = L.marker([p.lat, p.lng], { icon: msIcon('ms-park', ICONS.pin(14), 28), title: p.name });
+      m.bindPopup(function () {
+        return '<div class="map-popup"><div class="mp-title">' + esc(p.name) + '</div>' +
+          '<div class="mp-sub">' + esc(p.size) + ' · ' + esc(p.tag) + '</div>' +
+          '<button class="mp-btn" data-action="open-park" data-id="' + p.id + '">Åbn parkguide</button></div>';
+      });
+      m.addTo(mapLayers.parks);
+    });
+    mapLayers.parks.addTo(mapInstance);
+
+    // Lodges og camps
+    if (state.mapLayers.lodges || state.mapLayers.camps) {
+      var group = L.layerGroup();
+      D.LODGINGS.forEach(function (l) {
+        var isCamp = l.type === 'Camp';
+        if (isCamp && !state.mapLayers.camps) return;
+        if (!isCamp && !state.mapLayers.lodges) return;
+        var m = L.marker([l.lat, l.lng], {
+          icon: msIcon(isCamp ? 'ms-lodge ms-camp' : 'ms-lodge', isCamp ? ICONS.tent(14) : ICONS.home(14), 28),
+          title: l.name
+        });
+        m.bindPopup(function () {
+          return '<div class="map-popup"><div class="mp-title">' + esc(l.name) + '</div>' +
+            '<div class="mp-sub">' + esc(l.type) + (l.verified ? ' · Verificeret' : '') + '</div>' +
+            '<button class="mp-btn" data-action="navigate" data-id="' + l.id + '">Navigér hertil</button></div>';
+        });
+        m.addTo(group);
+      });
+      mapLayers.lodges = group;
+      group.addTo(mapInstance);
+    }
+
+    // Observationer (med GPS) + rute mellem dem
+    if (state.mapLayers.sightings) {
+      var sGroup = L.layerGroup();
+      D.sightingsWithCoords(state.data).forEach(function (s) {
+        var sp = D.getSpecies(s.speciesId);
+        if (!sp) return;
+        var m = L.marker([s.lat, s.lng], {
+          icon: msIcon('ms-sighting' + (sp.bigFive ? ' ms-bigfive' : ''), ICONS.paw(17), 34),
+          title: sp.name,
+          zIndexOffset: 500
+        });
+        m.bindPopup(function () { return sightingPopupHtml(s, sp); });
+        m.addTo(sGroup);
+      });
+      mapLayers.sightings = sGroup;
+      sGroup.addTo(mapInstance);
+
+      var pts = D.routePoints(state.data);
+      if (pts.length > 1) {
+        mapLayers.route = L.polyline(pts, {
+          color: '#e8963c', weight: 3, opacity: 0.75, dashArray: '2 8', lineCap: 'round'
+        }).addTo(mapInstance);
+      }
+    }
+
+    // Min position
+    if (state.mePos) {
+      mapLayers.me = L.marker(state.mePos, {
+        icon: msIcon('ms-me', '', 20),
+        zIndexOffset: 1000,
+        interactive: false
+      }).addTo(mapInstance);
+    }
+  }
+
+  function initMap() {
+    var el = document.getElementById('map');
+    if (!el || mapInstance) return;
+    if (!window.L) {
+      el.innerHTML = '<div class="map-fallback">Kortbiblioteket kunne ikke indlæses.</div>';
+      return;
+    }
+    try {
+      mapInstance = L.map(el, {
+        zoomControl: false,
+        attributionControl: false,
+        minZoom: 3,
+        maxZoom: 18,
+        worldCopyJump: true,
+        zoomSnap: 0.5
+      });
+      L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(mapInstance);
+      if (state.mapView) {
+        mapInstance.setView(state.mapView.center, state.mapView.zoom);
+      } else {
+        var pts = D.PARKS.map(function (p) { return [p.lat, p.lng]; });
+        D.sightingsWithCoords(state.data).forEach(function (s) { pts.push([s.lat, s.lng]); });
+        mapInstance.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 8 });
+      }
+      mapInstance.on('moveend', function () {
+        if (!mapInstance) return;
+        var c = mapInstance.getCenter();
+        state.mapView = { center: [c.lat, c.lng], zoom: mapInstance.getZoom() };
+      });
+      refreshMapMarkers();
+      loadBundledManifest().then(function () {
+        if (!mapInstance) return;
+        tileLayerInstance = createOfflineTileLayer(state.mapBase);
+        tileLayerInstance.addTo(mapInstance);
+      });
+      // Hydrér fotos til popups (async)
+      D.sightingsWithCoords(state.data).forEach(function (s) {
+        if (s.photoKey) photoUrl(s.photoKey, function () {});
+      });
+      setTimeout(function () { if (mapInstance) mapInstance.invalidateSize(); }, 60);
+    } catch (e) {
+      el.innerHTML = '<div class="map-fallback">Kortet kunne ikke initialiseres: ' + esc(e.message || e) + '</div>';
+    }
+  }
+
+  function locateMe() {
+    toast('Henter din position…');
+    getPosition().then(function (pos) {
+      state.mePos = [pos.lat, pos.lng];
+      state.mapView = { center: [pos.lat, pos.lng], zoom: Math.max(state.mapView ? state.mapView.zoom : 8, 12) };
+      if (mapInstance) {
+        refreshMapMarkers();
+        mapInstance.flyTo([pos.lat, pos.lng], state.mapView.zoom);
+      } else {
+        render();
+      }
+      toast('Position fundet');
+    }).catch(function (err) {
+      toast('GPS fejlede: ' + (err.message || err));
+    });
+  }
+
+  function updateOfflineBadge() {
+    var badge = document.getElementById('map-offline-badge');
+    if (badge) badge.style.display = navigator.onLine === false ? 'inline-block' : 'none';
   }
 
   /* ---------------- modaler ---------------- */
@@ -772,11 +1143,29 @@
         render();
         break;
       case 'species-cat': state.speciesCat = id; render(); break;
-      case 'lodge-filter': state.lodgeFilter = id; render(); break;
+      case 'map-layer':
+        state.mapLayers[id] = !state.mapLayers[id];
+        render();
+        break;
+      case 'map-base':
+        if (state.mapBase !== id) {
+          state.mapBase = id;
+          render();
+        }
+        break;
+      case 'map-zoom-in':
+        if (mapInstance) mapInstance.zoomIn();
+        break;
+      case 'map-zoom-out':
+        if (mapInstance) mapInstance.zoomOut();
+        break;
+      case 'map-locate': locateMe(); break;
       case 'toggle-park-picker': state.parkPickerOpen = !state.parkPickerOpen; render(); break;
       case 'select-park':
         state.selectedPark = id;
         state.parkPickerOpen = false;
+        var selectedParkObj = D.getPark(id);
+        if (selectedParkObj) state.mapView = { center: [selectedParkObj.lat, selectedParkObj.lng], zoom: 9 };
         render();
         break;
       case 'toggle-spotted':
@@ -879,4 +1268,17 @@
   /* ---------------- start ---------------- */
   loadState();
   render();
+
+  window.addEventListener('resize', function () {
+    var wrap = document.getElementById('map-wrap');
+    var nav = app.querySelector('.bottom-nav');
+    if (wrap && nav) {
+      wrap.style.height = Math.max(300, window.innerHeight - nav.offsetHeight) + 'px';
+    }
+    if (mapInstance) {
+      setTimeout(function () { if (mapInstance) mapInstance.invalidateSize(); }, 120);
+    }
+  });
+  window.addEventListener('online', updateOfflineBadge);
+  window.addEventListener('offline', updateOfflineBadge);
 })();

@@ -8,8 +8,19 @@ Hele appen er på dansk.
 
 - **Udforsk (Safari-atlas)** — de seks store tanzanianske parker med størrelse, highlight
   og en guide til, hvad hver park er bedst til, plus lodges og camps.
-- **Kort (Parkkort)** — lodges og camps pr. park med filtre (Alle / Favoritter /
-  Lodges / Camps) og navigation med ét tryk (`geo:`-intent åbner Google Maps på enheden).
+- **Kort (Parkkort)** — rigtigt kort (Leaflet + Esri-fliser) med to baggrunde:
+  **Satellit** (Esri World_Imagery — terræn, floder og veje, bedst på game drive) og
+  **Kort** (Esri World_Street_Map med stednavne). Zoom med knib, dobbelttryk og +/- knapper,
+  parkvælger der flyver til parken, lag-filter (Observationer / Lodges / Camps),
+  "find min position" og markører for dine loggede observationer præcis hvor du så dem —
+  tryk på en markør for foto, dato og link til observationen. En stiplet rute forbinder
+  observationerne i kronologisk rækkefølge.
+  **Offline i bushen:** fliser for hele Tanzania (satellit zoom 5-8, kort zoom 5-7) og
+  detaljer omkring alle 6 parker (satellit zoom 9-12, kort zoom 8-9) er pakket ind i
+  appen (`tools/fetch-tiles.js`), og alle fliser du ser, mens du har internet, caches i
+  IndexedDB på enheden (maks 1500) — så kortet virker uden netværk for medfølgende og
+  tidligere sete områder. Kilder: Esri public REST endpoints med attribution i appen
+  (© Esri, Maxar, Earthstar Geographics / © Esri, HERE, Garmin, © OpenStreetMap-bidragydere).
 - **Dyreliv (Feltguide)** — 49 arter (pattedyr, fugle, krybdyr) med foto, latinsk navn,
   swahili-navn, bevaringsstatus og fakta i felten. Søgning (dansk, engelsk, latin og
   swahili) og kategorifiltre. Hver art lister de bedste parker at se den i; hver park

@@ -744,6 +744,22 @@
     return groups;
   }
 
+  // Observationer med gyldige GPS-koordinater (kan vises på kortet)
+  function sightingsWithCoords(state) {
+    return (state.sightings || []).filter(function (s) {
+      return typeof s.lat === 'number' && typeof s.lng === 'number' &&
+        isFinite(s.lat) && isFinite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180;
+    });
+  }
+
+  // Rutepunkter [lat, lng] i kronologisk rækkefølge (til rute-linjen på kortet)
+  function routePoints(state) {
+    return sightingsWithCoords(state)
+      .slice()
+      .sort(function (a, b) { return a.ts - b.ts; })
+      .map(function (s) { return [s.lat, s.lng]; });
+  }
+
   function formatCoord(lat, lng) {
     return Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5);
   }
@@ -808,6 +824,8 @@
     speciesSeenCount: speciesSeenCount,
     bigFiveSeenCount: bigFiveSeenCount,
     groupSightings: groupSightings,
+    sightingsWithCoords: sightingsWithCoords,
+    routePoints: routePoints,
     formatCoord: formatCoord,
     formatTime: formatTime,
     formatDate: formatDate,
