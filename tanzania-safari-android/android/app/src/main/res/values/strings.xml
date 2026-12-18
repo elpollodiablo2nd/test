@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tanzania Safari</string>
+    <string name="title_activity_main">Tanzania Safari</string>
+    <string name="package_name">com.safariatlas.tanzania</string>
+    <string name="custom_url_scheme">com.safariatlas.tanzania</string>
+</resources>
