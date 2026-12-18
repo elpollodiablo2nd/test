@@ -1,4 +1,4 @@
-/* Tanzania Safari Atlas — app logic (browser). Pure helpers live in data.js. */
+/* Tanzania Safari Atlas — app-logik (browser, dansk). Rene hjælpefunktioner ligger i data.js. */
 (function () {
   'use strict';
 
@@ -7,7 +7,7 @@
   var modalRoot = document.getElementById('modal-root');
   var toastRoot = document.getElementById('toast-root');
 
-  /* ---------------- icons (inline SVG, stroke style) ---------------- */
+  /* ---------------- ikoner (inline SVG, streg-stil) ---------------- */
   function svg(paths, size) {
     return '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" ' +
       'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
@@ -49,7 +49,7 @@
     return ICONS.paw(s);
   }
 
-  /* ---------------- state ---------------- */
+  /* ---------------- tilstand ---------------- */
   var STORE_KEY = 'tansaf.state.v1';
   var state = {
     tab: 'explore',
@@ -72,14 +72,14 @@
         state.data.spotted = parsed.spotted || {};
         state.data.sightings = parsed.sightings || [];
       }
-    } catch (e) { /* corrupted storage — start fresh */ }
+    } catch (e) { /* korrupt lager — start forfra */ }
   }
   function saveState() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state.data)); }
-    catch (e) { toast('Could not save — storage full?'); }
+    catch (e) { toast('Kunne ikke gemme — lagerplads fuld?'); }
   }
 
-  /* ---------------- photo storage (IndexedDB) ---------------- */
+  /* ---------------- fotolager (IndexedDB) ---------------- */
   var idbPromise = null;
   function idb() {
     if (!idbPromise) {
@@ -155,35 +155,35 @@
     reader.readAsDataURL(file);
   }
 
-  /* ---------------- geolocation ---------------- */
+  /* ---------------- geolokation ---------------- */
   function getPosition() {
     var cap = window.Capacitor;
     if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins) {
-      // SafariGeo is the in-project plugin (see android/.../SafariGeoPlugin.java);
-      // it requests the location permission itself. Fall back to the stock
-      // Geolocation plugin if present, then to the web API.
+      // SafariGeo er den indbyggede plugin (se android/.../SafariGeoPlugin.java);
+      // den beder selv om lokationstilladelse. Fallback: stock Geolocation-plugin,
+      // derefter web-API'et.
       var geo = cap.Plugins.SafariGeo || cap.Plugins.Geolocation;
       if (geo && geo.getCurrentPosition) {
         var nativePromise = geo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 }).then(function (pos) {
           return { lat: pos.coords.latitude, lng: pos.coords.longitude };
         });
         var timeoutPromise = new Promise(function (_, reject) {
-          setTimeout(function () { reject(new Error('Location timeout')); }, 25000);
+          setTimeout(function () { reject(new Error('Lokation timeout')); }, 25000);
         });
         return Promise.race([nativePromise, timeoutPromise]);
       }
     }
     return new Promise(function (resolve, reject) {
-      if (!navigator.geolocation) { reject(new Error('Geolocation not available')); return; }
+      if (!navigator.geolocation) { reject(new Error('Geolokation ikke tilgængelig')); return; }
       navigator.geolocation.getCurrentPosition(
         function (pos) { resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
-        function (err) { reject(new Error(err.message || 'Location unavailable')); },
+        function (err) { reject(new Error(err.message || 'Lokation utilgængelig')); },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
       );
     });
   }
 
-  /* ---------------- helpers ---------------- */
+  /* ---------------- hjælpere ---------------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -195,7 +195,7 @@
   function speciesImg(s, cls) { return imgTag('assets/img/' + s.id + '.jpg', cls); }
   function parkImg(p, cls) { return imgTag('assets/img/park-' + p.id + '.jpg', cls); }
   function statusPill(s) {
-    return '<span class="status-pill level-' + s.status.level + '">' + esc(s.status.label) + ' - ' + esc(s.status.note) + '</span>';
+    return '<span class="status-pill level-' + s.status.level + '">' + esc(s.status.label) + ' – ' + esc(s.status.note) + '</span>';
   }
   var toastTimer = null;
   function toast(msg) {
@@ -207,7 +207,7 @@
     try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
   }
 
-  // Graceful fallback for missing bundled images (capture phase, since error doesn't bubble)
+  // Graceful fallback for manglende medfølgende billeder (capture-fase, da error ikke bobler)
   document.addEventListener('error', function (e) {
     var t = e.target;
     if (t && t.tagName === 'IMG' && !t.dataset.fbk) {
@@ -221,11 +221,11 @@
     }
   }, true);
 
-  /* ---------------- views ---------------- */
+  /* ---------------- visninger ---------------- */
   function viewExplore() {
     var html = '<div class="screen">' +
-      '<div class="header-row"><div><div class="kicker">Safari Atlas</div><h1 class="title">Tanzania</h1></div>' +
-      '<div class="header-actions"><button class="icon-btn" data-action="about" aria-label="About">' + ICONS.info() + '</button></div></div>';
+      '<div class="header-row"><div><div class="kicker">Safari-atlas</div><h1 class="title">Tanzania</h1></div>' +
+      '<div class="header-actions"><button class="icon-btn" data-action="about" aria-label="Om">' + ICONS.info() + '</button></div></div>';
     D.PARKS.forEach(function (p) {
       html += '<button class="park-card" data-action="open-park" data-id="' + p.id + '">' +
         parkImg(p) +
@@ -243,10 +243,10 @@
       '<div class="lodge-icon">' + (l.type === 'Camp' ? ICONS.tent() : ICONS.home()) + '</div>' +
       '<div class="lodge-info"><div class="lodge-name">' + esc(l.name) + '</div>' +
       '<div class="lodge-meta">' + esc(l.type) +
-      (l.verified ? ' <span class="verified">' + ICONS.check(12) + ' Verified</span>' : '') +
+      (l.verified ? ' <span class="verified">' + ICONS.check(12) + ' Verificeret</span>' : '') +
       (l.favourite ? ' <span class="fav" style="display:inline-flex">' + ICONS.heart(12) + '</span>' : '') +
       '</div></div>' +
-      '<button class="nav-btn" data-action="navigate" data-id="' + l.id + '" aria-label="Navigate">' + ICONS.nav() + '</button>' +
+      '<button class="nav-btn" data-action="navigate" data-id="' + l.id + '" aria-label="Navigér">' + ICONS.nav() + '</button>' +
       '</div>';
   }
 
@@ -254,14 +254,14 @@
     var p = D.getPark(id);
     if (!p) return viewExplore();
     var html = '<div class="screen">' +
-      '<button class="back-btn" data-action="back">' + ICONS.back() + ' Back</button>' +
+      '<button class="back-btn" data-action="back">' + ICONS.back() + ' Tilbage</button>' +
       parkImg(p, 'detail-hero') +
       '<div class="detail-body">' +
       '<div class="detail-title">' + esc(p.name) + '</div>' +
       '<div class="detail-sub" style="font-style:normal">' + esc(p.size) + ' · ' + esc(p.tag) + '</div>' +
-      '<div class="detail-section"><h3>About</h3>' +
+      '<div class="detail-section"><h3>Om</h3>' +
       '<div class="card" style="font-size:14.5px;line-height:1.6;color:var(--muted)">' + esc(p.desc) + '</div></div>' +
-      '<div class="detail-section"><h3>Best for</h3><div class="tag-row">';
+      '<div class="detail-section"><h3>Bedst til</h3><div class="tag-row">';
     p.bestFor.forEach(function (sid) {
       var s = D.getSpecies(sid);
       if (!s) return;
@@ -271,10 +271,10 @@
         esc(s.name) + '</button>';
     });
     html += '</div></div>' +
-      '<div class="detail-section"><h3>Species recorded here</h3>' +
-      '<div class="result-count">' + D.speciesByPark(p.id).length + ' species</div>' +
-      '<button class="btn btn-ghost btn-block" data-action="park-species" data-id="' + p.id + '">Browse in Field Guide ' + ICONS.chev(16) + '</button></div>' +
-      '<div class="detail-section"><h3>Lodges & camps</h3>';
+      '<div class="detail-section"><h3>Arter registreret her</h3>' +
+      '<div class="result-count">' + D.speciesByPark(p.id).length + ' arter</div>' +
+      '<button class="btn btn-ghost btn-block" data-action="park-species" data-id="' + p.id + '">Se i feltguiden ' + ICONS.chev(16) + '</button></div>' +
+      '<div class="detail-section"><h3>Lodges og camps</h3>';
     D.lodgingsByPark(p.id).forEach(function (l) { html += lodgeRow(l); });
     return html + '</div></div></div>';
   }
@@ -284,7 +284,7 @@
     var list = D.filterLodgings(D.lodgingsByPark(park.id), state.lodgeFilter);
     var html = '<div class="screen">' +
       '<div class="kicker">Navigation</div>' +
-      '<h1 class="title">Park Maps</h1>' +
+      '<h1 class="title">Parkkort</h1>' +
       '<button class="park-select' + (state.parkPickerOpen ? ' open' : '') + '" data-action="toggle-park-picker">' +
       ICONS.map(22) + '<span class="grow">' + esc(park.name) + '</span><span class="chev">' + ICONS.chevDown() + '</span></button>';
     if (state.parkPickerOpen) {
@@ -295,7 +295,7 @@
       });
       html += '</div>';
     }
-    var filters = [['all', 'All'], ['favourites', 'Favourites'], ['lodges', 'Lodges'], ['camps', 'Camps']];
+    var filters = [['all', 'Alle'], ['favourites', 'Favoritter'], ['lodges', 'Lodges'], ['camps', 'Camps']];
     html += '<div class="chips">';
     filters.forEach(function (f) {
       html += '<button class="chip' + (state.lodgeFilter === f[0] ? ' active' : '') + '" data-action="lodge-filter" data-id="' + f[0] + '">' +
@@ -303,12 +303,12 @@
     });
     html += '</div>';
     if (!list.length) {
-      html += '<div class="empty-state">' + ICONS.map(40) + '<div class="big">Nothing here</div><div>No matches in ' + esc(park.name) + '.</div></div>';
+      html += '<div class="empty-state">' + ICONS.map(40) + '<div class="big">Ingen resultater</div><div>Ingen match i ' + esc(park.name) + '.</div></div>';
     } else {
       list.forEach(function (l) { html += lodgeRow(l); });
     }
-    html += '<div class="detail-section"><h3>About this park</h3>' +
-      '<button class="btn btn-ghost btn-block" data-action="open-park" data-id="' + park.id + '">Park guide & best species ' + ICONS.chev(16) + '</button></div>' +
+    html += '<div class="detail-section"><h3>Om denne park</h3>' +
+      '<button class="btn btn-ghost btn-block" data-action="open-park" data-id="' + park.id + '">Parkguide og bedste arter ' + ICONS.chev(16) + '</button></div>' +
       '</div>';
     return html;
   }
@@ -319,12 +319,12 @@
       list = list.filter(function (s) { return s.parks.indexOf(state.speciesPark) !== -1; });
     }
     var park = state.speciesPark ? D.getPark(state.speciesPark) : null;
-    var cats = [['all', 'All', null], ['mammal', 'Mammals', 'paw'], ['bird', 'Birds', 'bird'], ['reptile', 'Reptiles', 'reptile']];
+    var cats = [['all', 'Alle', null], ['mammal', 'Pattedyr', 'paw'], ['bird', 'Fugle', 'bird'], ['reptile', 'Krybdyr', 'reptile']];
     var html = '<div class="screen">' +
-      '<div class="kicker">Wildlife Database</div>' +
-      '<h1 class="title">Field Guide</h1>' +
+      '<div class="kicker">Dyredatabase</div>' +
+      '<h1 class="title">Feltguide</h1>' +
       '<div class="search-box">' + ICONS.search(20) +
-      '<input type="text" id="species-search" placeholder="Search animals, birds, trees..." value="' + esc(state.speciesQuery) + '" data-action="species-search"></div>' +
+      '<input type="text" id="species-search" placeholder="Søg efter dyr, fugle, træer..." value="' + esc(state.speciesQuery) + '" data-action="species-search"></div>' +
       '<div class="chips">';
     cats.forEach(function (c) {
       html += '<button class="chip' + (state.speciesCat === c[0] ? ' active' : '') + '" data-action="species-cat" data-id="' + c[0] + '">' +
@@ -333,9 +333,9 @@
     if (park) {
       html += '<button class="chip active" data-action="clear-park-filter">' + ICONS.pin(13) + esc(park.name) + ' ' + ICONS.close(13) + '</button>';
     }
-    html += '</div><div class="result-count">' + list.length + ' species found</div>';
+    html += '</div><div class="result-count">' + list.length + ' arter fundet</div>';
     if (!list.length) {
-      html += '<div class="empty-state">' + ICONS.search(40) + '<div class="big">No species found</div><div>Try a different search or category.</div></div>';
+      html += '<div class="empty-state">' + ICONS.search(40) + '<div class="big">Ingen arter fundet</div><div>Prøv en anden søgning eller kategori.</div></div>';
     }
     list.forEach(function (s) {
       var seen = !!state.data.spotted[s.id];
@@ -358,19 +358,19 @@
     if (!s) return viewWildlife();
     var seen = !!state.data.spotted[id];
     var html = '<div class="screen">' +
-      '<button class="back-btn" data-action="back">' + ICONS.back() + ' Back</button>' +
+      '<button class="back-btn" data-action="back">' + ICONS.back() + ' Tilbage</button>' +
       speciesImg(s, 'detail-hero') +
       '<div class="detail-body">' +
       '<div class="sp-cat">' + catIcon(s.category, 15) + esc(D.CATEGORY_LABELS[s.category]) + '</div>' +
       '<div class="detail-title">' + esc(s.name) + '</div>' +
       '<div class="detail-sub">' + esc(s.latin) + '</div>' +
       (s.swahili ? '<div class="detail-swahili">Swahili: ' + esc(s.swahili) + '</div>' : '') +
-      (s.bigFive ? '<div class="bigfive-badge">' + ICONS.trophy(15) + ' Big Five species</div>' : '') +
+      (s.bigFive ? '<div class="bigfive-badge">' + ICONS.trophy(15) + ' Big Five-art</div>' : '') +
       '<div style="margin-top:12px">' + statusPill(s) + '</div>' +
-      '<div class="detail-section"><h3>Field facts</h3><ul class="fact-list">';
+      '<div class="detail-section"><h3>Fakta i felten</h3><ul class="fact-list">';
     s.facts.forEach(function (f) { html += '<li><span>' + esc(f) + '</span></li>'; });
     html += '</ul></div>' +
-      '<div class="detail-section"><h3>Best parks to see it</h3><div class="tag-row">';
+      '<div class="detail-section"><h3>Bedste parker at se den i</h3><div class="tag-row">';
     s.parks.forEach(function (pid) {
       var p = D.getPark(pid);
       if (!p) return;
@@ -379,9 +379,9 @@
     html += '</div></div>' +
       '<div class="detail-section">' +
       (seen
-        ? '<button class="btn btn-green btn-block" data-action="toggle-spotted" data-id="' + s.id + '">' + ICONS.check(20) + ' Spotted! Tap to undo</button>'
-        : '<button class="btn btn-primary btn-block" data-action="toggle-spotted" data-id="' + s.id + '">' + ICONS.eye(20) + ' Mark as spotted</button>') +
-      '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-action="log-sighting" data-id="' + s.id + '">' + ICONS.camera(20) + ' Log a sighting with photo</button>' +
+        ? '<button class="btn btn-green btn-block" data-action="toggle-spotted" data-id="' + s.id + '">' + ICONS.check(20) + ' Set! Tryk for at fortryde</button>'
+        : '<button class="btn btn-primary btn-block" data-action="toggle-spotted" data-id="' + s.id + '">' + ICONS.eye(20) + ' Marker som set</button>') +
+      '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-action="log-sighting" data-id="' + s.id + '">' + ICONS.camera(20) + ' Log observation med foto</button>' +
       '</div></div></div>';
     return html;
   }
@@ -407,31 +407,31 @@
     var bfCount = D.bigFiveSeenCount(state.data);
     var total = state.data.sightings.length;
     var html = '<div class="screen">' +
-      '<div class="header-row"><div><div class="kicker">Safari Journal</div><h1 class="title">Daily Log</h1></div>' +
+      '<div class="header-row"><div><div class="kicker">Safari-dagbog</div><h1 class="title">Dagbog</h1></div>' +
       '<div class="header-actions">' +
-      '<button class="icon-btn" data-action="export" aria-label="Export">' + ICONS.download() + '</button>' +
-      '<button class="icon-btn solid" data-action="log-sighting" aria-label="New sighting">' + ICONS.plus() + '</button>' +
+      '<button class="icon-btn" data-action="export" aria-label="Eksportér">' + ICONS.download() + '</button>' +
+      '<button class="icon-btn solid" data-action="log-sighting" aria-label="Ny observation">' + ICONS.plus() + '</button>' +
       '</div></div>' +
       '<div class="stats-row">' +
-      '<div class="stat-card"><div class="stat-label">' + ICONS.eye(17) + ' Species Seen</div>' +
-      '<div class="stat-value">' + seenCount + '</div><div class="stat-sub">' + total + ' total sighting' + (total === 1 ? '' : 's') + '</div></div>' +
+      '<div class="stat-card"><div class="stat-label">' + ICONS.eye(17) + ' Arter set</div>' +
+      '<div class="stat-value">' + seenCount + '</div><div class="stat-sub">' + total + ' ' + (total === 1 ? 'observation' : 'observationer') + ' i alt</div></div>' +
       '<div class="stat-card"><div class="stat-label">' + ICONS.trophy(17) + ' Big Five</div>' +
-      '<div class="stat-value">' + bfCount + '/5</div><div class="stat-sub">' + (5 - bfCount) + ' to go</div></div>' +
+      '<div class="stat-value">' + bfCount + '/5</div><div class="stat-sub">' + (5 - bfCount) + ' tilbage</div></div>' +
       '</div>';
     if (!total) {
       html += '<div class="empty-state">' + ICONS.camera(44) +
-        '<div class="big">No sightings yet</div>' +
-        '<div>Log your first animal with a photo and GPS location — everything stays on this device.</div>' +
-        '<button class="btn btn-primary" data-action="log-sighting">' + ICONS.plus(20) + ' Log your first sighting</button>' +
-        '<button class="btn btn-ghost" data-action="demo-data" style="margin-top:4px">Load sample sightings</button>' +
+        '<div class="big">Ingen observationer endnu</div>' +
+        '<div>Log dit første dyr med foto og GPS-position — alt bliver på denne enhed.</div>' +
+        '<button class="btn btn-primary" data-action="log-sighting">' + ICONS.plus(20) + ' Log din første observation</button>' +
+        '<button class="btn btn-ghost" data-action="demo-data" style="margin-top:4px">Indlæs eksempel-observationer</button>' +
         '</div>';
     } else {
       if (groups.bigFive.length) {
-        html += '<div class="section-title">' + ICONS.trophy(22) + ' Big Five Sightings</div>';
+        html += '<div class="section-title">' + ICONS.trophy(22) + ' Big Five-observationer</div>';
         groups.bigFive.forEach(function (s) { html += sightingCard(s); });
       }
       if (groups.other.length) {
-        html += '<div class="section-title plain">Other Sightings</div>';
+        html += '<div class="section-title plain">Andre observationer</div>';
         groups.other.forEach(function (s) { html += sightingCard(s); });
       }
     }
@@ -445,27 +445,27 @@
     var sp = D.getSpecies(s.speciesId);
     var park = D.getPark(s.parkId);
     var html = '<div class="screen">' +
-      '<button class="back-btn" data-action="back">' + ICONS.back() + ' Back</button>' +
+      '<button class="back-btn" data-action="back">' + ICONS.back() + ' Tilbage</button>' +
       '<div data-photo-large="' + esc(s.photoKey || '') + '" data-species="' + (sp ? sp.id : '') + '"></div>' +
       '<div class="detail-body">' +
-      '<div class="detail-title">' + esc(sp ? sp.name : 'Unknown') + '</div>' +
-      '<div class="detail-sub">' + D.formatDate(s.ts) + ' at ' + D.formatTime(s.ts) + '</div>' +
-      '<div class="detail-section"><h3>Details</h3><div class="card" style="display:flex;flex-direction:column;gap:10px;font-size:14.5px">' +
+      '<div class="detail-title">' + esc(sp ? sp.name : 'Ukendt') + '</div>' +
+      '<div class="detail-sub">' + D.formatDate(s.ts) + ' kl. ' + D.formatTime(s.ts) + '</div>' +
+      '<div class="detail-section"><h3>Detaljer</h3><div class="card" style="display:flex;flex-direction:column;gap:10px;font-size:14.5px">' +
       (park ? '<div style="display:flex;gap:8px;align-items:center;color:var(--muted)">' + ICONS.pin(16) + esc(park.name) + '</div>' : '') +
       (s.lat != null ? '<div style="display:flex;gap:8px;align-items:center;color:var(--green)">' + ICONS.navigate(16) + D.formatCoord(s.lat, s.lng) + '</div>' : '') +
       (s.notes ? '<div style="color:var(--muted);line-height:1.55">' + esc(s.notes) + '</div>' : '') +
       '</div></div>' +
       '<div class="detail-section" style="display:flex;flex-direction:column;gap:10px">' +
-      (s.lat != null ? '<button class="btn btn-ghost btn-block" data-action="navigate-coords" data-lat="' + s.lat + '" data-lng="' + s.lng + '">' + ICONS.nav(18) + ' Open in Maps</button>' : '') +
-      (sp ? '<button class="btn btn-ghost btn-block" data-action="open-species" data-id="' + sp.id + '">' + ICONS.book(18) + ' Species info</button>' : '') +
-      '<button class="btn btn-danger btn-block" data-action="delete-sighting" data-id="' + s.id + '">' + ICONS.trash(18) + ' Delete sighting</button>' +
+      (s.lat != null ? '<button class="btn btn-ghost btn-block" data-action="navigate-coords" data-lat="' + s.lat + '" data-lng="' + s.lng + '">' + ICONS.nav(18) + ' Åbn i Kort</button>' : '') +
+      (sp ? '<button class="btn btn-ghost btn-block" data-action="open-species" data-id="' + sp.id + '">' + ICONS.book(18) + ' Artsinfo</button>' : '') +
+      '<button class="btn btn-danger btn-block" data-action="delete-sighting" data-id="' + s.id + '">' + ICONS.trash(18) + ' Slet observation</button>' +
       '</div></div></div>';
     return html;
   }
 
-  /* ---------------- bottom nav ---------------- */
+  /* ---------------- bundnavigation ---------------- */
   function bottomNav() {
-    var items = [['explore', 'Explore', 'compass'], ['map', 'Map', 'map'], ['wildlife', 'Wildlife', 'book'], ['journal', 'Journal', 'camera']];
+    var items = [['explore', 'Udforsk', 'compass'], ['map', 'Kort', 'map'], ['wildlife', 'Dyreliv', 'book'], ['journal', 'Dagbog', 'camera']];
     var html = '<nav class="bottom-nav">';
     items.forEach(function (it) {
       html += '<button class="nav-item' + (state.tab === it[0] ? ' active' : '') + '" data-action="tab" data-id="' + it[0] + '">' +
@@ -510,7 +510,7 @@
     }
   }
 
-  /* ---------------- modals ---------------- */
+  /* ---------------- modaler ---------------- */
   var draft = null;
   function closeModal() { modalRoot.innerHTML = ''; draft = null; }
 
@@ -530,11 +530,11 @@
   function renderLogSheet() {
     var speciesList = D.filterSpecies(D.SPECIES, { query: draft.pickerQuery });
     var html = '<div class="modal-backdrop"><div class="sheet">' +
-      '<h2>Log Sighting <button class="sheet-close" data-action="close-modal">' + ICONS.close() + '</button></h2>' +
+      '<h2>Log observation <button class="sheet-close" data-action="close-modal">' + ICONS.close() + '</button></h2>' +
 
-      '<div class="field"><label>Species</label>' +
+      '<div class="field"><label>Art</label>' +
       '<div class="search-box" style="margin-bottom:8px">' + ICONS.search(18) +
-      '<input type="text" placeholder="Search species..." value="' + esc(draft.pickerQuery) + '" data-action="picker-search"></div>' +
+      '<input type="text" placeholder="Søg efter arter..." value="' + esc(draft.pickerQuery) + '" data-action="picker-search"></div>' +
       '<div class="species-picker-list">';
     speciesList.forEach(function (s) {
       html += '<button class="species-picker-item' + (draft.speciesId === s.id ? ' selected' : '') + '" data-action="pick-species" data-id="' + s.id + '">' +
@@ -543,13 +543,13 @@
     });
     html += '</div></div>' +
 
-      '<div class="field"><label>Photo</label>' +
+      '<div class="field"><label>Foto</label>' +
       (draft.photoData
         ? '<div class="photo-preview-wrap"><img class="photo-preview" src="' + draft.photoData + '" alt="">' +
           '<button class="photo-remove" data-action="remove-photo">' + ICONS.close(16) + '</button></div>'
         : '<div class="photo-inputs">' +
-          '<button class="photo-btn" data-action="pick-photo-camera">' + ICONS.camera(26) + ' Take photo</button>' +
-          '<button class="photo-btn" data-action="pick-photo-gallery">' + ICONS.image(26) + ' Choose image</button>' +
+          '<button class="photo-btn" data-action="pick-photo-camera">' + ICONS.camera(26) + ' Tag billede</button>' +
+          '<button class="photo-btn" data-action="pick-photo-gallery">' + ICONS.image(26) + ' Vælg billede</button>' +
           '</div>') +
       '<input type="file" accept="image/*" capture="environment" id="photo-camera-input" style="display:none">' +
       '<input type="file" accept="image/*" id="photo-gallery-input" style="display:none">' +
@@ -561,20 +561,20 @@
     });
     html += '</select></div>' +
 
-      '<div class="field"><label>GPS location</label>' +
+      '<div class="field"><label>GPS-position</label>' +
       '<div class="loc-row">' +
-      '<div class="field"><input type="number" step="any" placeholder="Latitude" value="' + (draft.lat != null ? draft.lat : '') + '" data-action="lat-input"></div>' +
-      '<div class="field"><input type="number" step="any" placeholder="Longitude" value="' + (draft.lng != null ? draft.lng : '') + '" data-action="lng-input"></div>' +
-      '<button class="icon-btn" type="button" data-action="use-gps" aria-label="Use my location">' + ICONS.locate(20) + '</button>' +
+      '<div class="field"><input type="number" step="any" placeholder="Breddegrad" value="' + (draft.lat != null ? draft.lat : '') + '" data-action="lat-input"></div>' +
+      '<div class="field"><input type="number" step="any" placeholder="Længdegrad" value="' + (draft.lng != null ? draft.lng : '') + '" data-action="lng-input"></div>' +
+      '<button class="icon-btn" type="button" data-action="use-gps" aria-label="Brug min position">' + ICONS.locate(20) + '</button>' +
       '</div>' +
       '<div class="loc-status ' + (draft.locStatus ? draft.locStatus.cls : '') + '">' + (draft.locStatus ? esc(draft.locStatus.msg) : '') + '</div>' +
       '</div>' +
 
-      '<div class="field"><label>Notes (optional)</label>' +
-      '<textarea placeholder="Behaviour, weather, group size..." data-action="notes-input">' + esc(draft.notes) + '</textarea></div>' +
+      '<div class="field"><label>Noter (valgfri)</label>' +
+      '<textarea placeholder="Adfærd, vejr, flokstørrelse..." data-action="notes-input">' + esc(draft.notes) + '</textarea></div>' +
 
       '<button class="btn btn-primary btn-block" data-action="save-sighting"' + (draft.speciesId ? '' : ' disabled') + '>' +
-      ICONS.check(20) + ' Save sighting</button>' +
+      ICONS.check(20) + ' Gem observation</button>' +
       '</div></div>';
     modalRoot.innerHTML = html;
     bindFileInputs();
@@ -587,7 +587,7 @@
       input.addEventListener('change', function () {
         if (!input.files || !input.files[0]) return;
         compressImage(input.files[0], function (dataUrl) {
-          if (!dataUrl) { toast('Could not read that image'); return; }
+          if (!dataUrl) { toast('Kunne ikke læse billedet'); return; }
           draft.photoData = dataUrl;
           renderLogSheet();
         });
@@ -616,39 +616,48 @@
     };
     var text = JSON.stringify(payload, null, 2);
     modalRoot.innerHTML = '<div class="modal-backdrop"><div class="sheet">' +
-      '<h2>Export Journal <button class="sheet-close" data-action="close-modal">' + ICONS.close() + '</button></h2>' +
-      '<p class="about-text" style="margin-bottom:12px">Your sightings as JSON. Photos stay on this device; copy the text to back it up.</p>' +
+      '<h2>Eksportér dagbog <button class="sheet-close" data-action="close-modal">' + ICONS.close() + '</button></h2>' +
+      '<p class="about-text" style="margin-bottom:12px">Dine observationer som JSON. Fotos bliver på denne enhed; kopiér teksten for at sikkerhedskopiere.</p>' +
       '<textarea class="export-area" id="export-text" readonly>' + esc(text) + '</textarea>' +
       '<div style="display:flex;gap:10px;margin-top:14px">' +
-      '<button class="btn btn-primary" style="flex:1" data-action="copy-export">' + ICONS.copy(18) + ' Copy</button>' +
-      '<button class="btn btn-ghost" style="flex:1" data-action="close-modal">Close</button>' +
+      '<button class="btn btn-primary" style="flex:1" data-action="copy-export">' + ICONS.copy(18) + ' Kopiér</button>' +
+      '<button class="btn btn-ghost" style="flex:1" data-action="close-modal">Luk</button>' +
       '</div></div></div>';
+  }
+
+  function creditDisplayName(id) {
+    if (id.indexOf('park-') === 0) {
+      var p = D.getPark(id.slice(5));
+      return p ? p.name : id;
+    }
+    var s = D.getSpecies(id);
+    return s ? s.name : id;
   }
 
   function openAbout() {
     modalRoot.innerHTML = '<div class="modal-backdrop"><div class="sheet">' +
-      '<h2>About <button class="sheet-close" data-action="close-modal">' + ICONS.close() + '</button></h2>' +
-      '<p class="about-text">Tanzania Safari Atlas — a field guide to the wildlife of Tanzania’s national parks. ' +
-      'Log sightings with photos and GPS, track the Big Five, and see which parks are best for each species. ' +
-      'All data and photos are stored locally on this device only.</p>' +
-      '<div class="detail-section"><h3>Image credits</h3><div class="credits-list" id="credits-list">Loading…</div></div>' +
-      '<button class="btn btn-ghost btn-block" style="margin-top:16px" data-action="close-modal">Close</button>' +
+      '<h2>Om <button class="sheet-close" data-action="close-modal">' + ICONS.close() + '</button></h2>' +
+      '<p class="about-text">Tanzania Safari Atlas — en feltguide til dyrelivet i Tanzanias nationalparker. ' +
+      'Log observationer med fotos og GPS, følg Big Five, og se hvilke parker der er bedst til hver art. ' +
+      'Alle data og fotos gemmes kun lokalt på denne enhed.</p>' +
+      '<div class="detail-section"><h3>Billedkreditering</h3><div class="credits-list" id="credits-list">Indlæser…</div></div>' +
+      '<button class="btn btn-ghost btn-block" style="margin-top:16px" data-action="close-modal">Luk</button>' +
       '</div></div>';
     fetch('assets/img/credits.json').then(function (r) { return r.json(); }).then(function (credits) {
       var el = document.getElementById('credits-list');
       if (!el) return;
       var html = '';
       credits.forEach(function (c) {
-        html += '<div>' + esc(c.name) + ' — <a href="' + esc(c.source) + '" target="_blank" rel="noopener">' + esc(c.license || 'Wikimedia Commons') + '</a></div>';
+        html += '<div>' + esc(creditDisplayName(c.name)) + ' — <a href="' + esc(c.source) + '" target="_blank" rel="noopener">' + esc(c.license || 'Wikimedia Commons') + '</a></div>';
       });
-      el.innerHTML = html || 'No credits file bundled.';
+      el.innerHTML = html || 'Ingen krediteringsfil medfølger.';
     }).catch(function () {
       var el = document.getElementById('credits-list');
-      if (el) el.textContent = 'Image credits: see CREDITS.md in the app source.';
+      if (el) el.textContent = 'Billedkreditering: se CREDITS.md i app-kildekoden.';
     });
   }
 
-  /* ---------------- actions ---------------- */
+  /* ---------------- handlinger ---------------- */
   function pushView(v) {
     state.viewStack.push(state.view);
     state.view = v;
@@ -657,7 +666,7 @@
 
   function navigate(url) {
     try { window.location.href = url; }
-    catch (e) { toast('Could not open maps'); }
+    catch (e) { toast('Kunne ikke åbne kort'); }
   }
 
   function saveSighting() {
@@ -682,7 +691,7 @@
       state.view = null;
       state.viewStack = [];
       render();
-      toast('Sighting saved — ' + D.getSpecies(speciesId).name + ' checked off!');
+      toast('Observation gemt — ' + D.getSpecies(speciesId).name + ' krydset af!');
       haptic();
     };
     if (photoData) {
@@ -690,7 +699,7 @@
       idbPut(s.photoKey, photoData).then(finish).catch(function () {
         s.photoKey = null;
         finish();
-        toast('Saved without photo (storage error)');
+        toast('Gemt uden foto (lagerfejl)');
       });
     } else {
       finish();
@@ -707,15 +716,15 @@
     saveState();
     state.view = state.viewStack.pop() || null;
     render();
-    toast('Sighting deleted');
+    toast('Observation slettet');
   }
 
   function loadDemoData() {
     var now = Date.now();
     var demo = [
-      { speciesId: 'african-buffalo', parkId: 'serengeti', ts: now - 1000 * 60 * 60 * 3, lat: -2.31458, lng: 34.83831, notes: 'Herd of ~40 near Seronera river.' },
+      { speciesId: 'african-buffalo', parkId: 'serengeti', ts: now - 1000 * 60 * 60 * 3, lat: -2.31458, lng: 34.83831, notes: 'Flok på ca. 40 ved Seronera-floden.' },
       { speciesId: 'steenbok', parkId: 'serengeti', ts: now - 1000 * 60 * 60 * 5, lat: -2.31458, lng: 34.83831, notes: '' },
-      { speciesId: 'thomsons-gazelle', parkId: 'serengeti', ts: now - 1000 * 60 * 60 * 6, lat: -2.31458, lng: 34.83831, notes: 'Large herd on the plains.' }
+      { speciesId: 'thomsons-gazelle', parkId: 'serengeti', ts: now - 1000 * 60 * 60 * 6, lat: -2.31458, lng: 34.83831, notes: 'Stor flok på sletten.' }
     ];
     demo.forEach(function (d, i) {
       state.data.sightings.unshift({
@@ -727,7 +736,7 @@
     });
     saveState();
     render();
-    toast('Sample sightings loaded');
+    toast('Eksempel-observationer indlæst');
   }
 
   document.addEventListener('click', function (e) {
@@ -773,10 +782,10 @@
       case 'toggle-spotted':
         if (state.data.spotted[id]) {
           delete state.data.spotted[id];
-          toast('Removed from spotted list');
+          toast('Fjernet fra listen over sete');
         } else {
           state.data.spotted[id] = new Date().toISOString();
-          toast('Checked off — ' + D.getSpecies(id).name + '!');
+          toast('Krydset af — ' + D.getSpecies(id).name + '!');
           haptic();
         }
         saveState();
@@ -788,7 +797,7 @@
       case 'pick-photo-gallery': document.getElementById('photo-gallery-input').click(); break;
       case 'remove-photo': draft.photoData = null; renderLogSheet(); break;
       case 'use-gps':
-        draft.locStatus = { cls: 'busy', msg: 'Getting GPS position…' };
+        draft.locStatus = { cls: 'busy', msg: 'Henter GPS-position…' };
         renderLogSheet();
         getPosition().then(function (pos) {
           draft.lat = Math.round(pos.lat * 100000) / 100000;
@@ -797,11 +806,11 @@
           if (near.park && near.distanceKm < 120) draft.parkId = near.park.id;
           draft.locStatus = {
             cls: 'ok',
-            msg: 'Location acquired' + (near.park ? ' — nearest park: ' + near.park.name + ' (' + Math.round(near.distanceKm) + ' km)' : '')
+            msg: 'Position fundet' + (near.park ? ' — nærmeste park: ' + near.park.name + ' (' + Math.round(near.distanceKm) + ' km)' : '')
           };
           renderLogSheet();
         }).catch(function (err) {
-          draft.locStatus = { cls: 'err', msg: 'GPS failed: ' + (err.message || err) + ' — enter coordinates manually.' };
+          draft.locStatus = { cls: 'err', msg: 'GPS fejlede: ' + (err.message || err) + ' — indtast koordinater manuelt.' };
           renderLogSheet();
         });
         break;
@@ -820,8 +829,8 @@
         var ta = document.getElementById('export-text');
         if (ta) {
           ta.focus(); ta.select();
-          var done = function () { toast('Copied to clipboard'); };
-          var fail = function () { toast('Copy failed — select and copy manually'); };
+          var done = function () { toast('Kopieret til udklipsholder'); };
+          var fail = function () { toast('Kopiering fejlede — marker og kopiér manuelt'); };
           try {
             if (document.execCommand('copy')) done(); else fail();
           } catch (err) {
@@ -867,7 +876,7 @@
     }
   });
 
-  /* ---------------- boot ---------------- */
+  /* ---------------- start ---------------- */
   loadState();
   render();
 })();

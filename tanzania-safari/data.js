@@ -1,5 +1,6 @@
-/* Tanzania Safari Atlas — data model and pure helpers.
- * Works in the browser (window.SafariData) and in Node (module.exports) for tests.
+/* Tanzania Safari Atlas — datamodel og rene hjælpefunktioner (dansk).
+ * Virker i browseren (window.SafariData) og i Node (module.exports) til tests.
+ * wiki-titler forbliver engelske (bruges til billedhentning fra Wikipedia).
  */
 (function (root, factory) {
   var api = factory();
@@ -11,62 +12,62 @@
   var PARKS = [
     {
       id: 'serengeti',
-      name: 'Serengeti National Park',
-      size: '14,763 km²',
-      tag: 'Great Migration',
+      name: 'Serengeti Nationalpark',
+      size: '14.763 km²',
+      tag: 'Den store migration',
       wiki: 'Serengeti National Park',
       lat: -2.3333, lng: 34.8333,
-      desc: 'Endless short-grass plains that host the Great Migration. Arguably the best all-round big cat country in Africa, with lions, cheetahs and leopards spread across the Seronera valley.',
+      desc: 'Endeløse kortgrassletter, der danner ramme om den store migration. Et af Afrikas bedste allround-områder for store kattedyr med løver, geparder og leoparder spredt ud over Seronera-dalen.',
       bestFor: ['lion', 'cheetah', 'leopard', 'blue-wildebeest', 'thomsons-gazelle', 'african-elephant']
     },
     {
       id: 'ngorongoro',
-      name: 'Ngorongoro Conservation Area',
-      size: '8,292 km²',
-      tag: 'Crater floor',
+      name: 'Ngorongoro-bevaringsområdet',
+      size: '8.292 km²',
+      tag: 'Kraterbunden',
       wiki: 'Ngorongoro Conservation Area',
       lat: -3.2333, lng: 35.5500,
-      desc: 'The world’s largest inactive volcanic caldera. The crater floor holds one of the densest predator populations on Earth and is Tanzania’s most reliable place to see black rhino.',
+      desc: 'Verdens største inaktive vulkankaldera. Kraterbunden har en af jordens tætteste rovdyrbestande og er Tanzanias mest pålidelige sted at se sort næsehorn.',
       bestFor: ['black-rhino', 'lion', 'african-buffalo', 'spotted-hyena', 'cheetah']
     },
     {
       id: 'tarangire',
-      name: 'Tarangire National Park',
-      size: '2,850 km²',
-      tag: 'Elephant herds',
+      name: 'Tarangire Nationalpark',
+      size: '2.850 km²',
+      tag: 'Elefantflokke',
       wiki: 'Tarangire National Park',
       lat: -3.7333, lng: 35.8167,
-      desc: 'Baobab-dotted savanna famous for its huge dry-season elephant herds. Quiet, less crowded, and excellent for general game including kudu-adjacent species and tree-climbing pythons.',
+      desc: 'Baobab-præget savanne, berømt for sine store elefantflokke i tørsæsonen. Roligere og mindre besøgt og fremragende til almindeligt vildt.',
       bestFor: ['african-elephant', 'masai-giraffe', 'greater-kudu', 'aardvark', 'fischers-lovebird']
     },
     {
       id: 'lake-manyara',
-      name: 'Lake Manyara National Park',
+      name: 'Lake Manyara Nationalpark',
       size: '330 km²',
-      tag: 'Tree-climbing lions',
+      tag: 'Træklatrende løver',
       wiki: 'Lake Manyara National Park',
       lat: -3.3833, lng: 35.8167,
-      desc: 'A compact Rift Valley lake park with groundwater forest, hot springs and thousands of flamingos. Famous for its tree-climbing lions and large baboon troops.',
+      desc: 'En kompakt Rift Valley-søpark med grundvandsskov, varme kilder og tusindvis af flamingoer. Berømt for sine træklatrende løver og store bavianflokke.',
       bestFor: ['lion', 'greater-flamingo', 'olive-baboon', 'african-elephant', 'hippopotamus']
     },
     {
       id: 'ruaha',
-      name: 'Ruaha National Park',
-      size: '20,226 km²',
-      tag: 'Large lion prides',
+      name: 'Ruaha Nationalpark',
+      size: '20.226 km²',
+      tag: 'Store løveflokke',
       wiki: 'Ruaha National Park',
       lat: -7.7167, lng: 34.9500,
-      desc: 'Remote, rugged and wild — Tanzania’s largest national park. Known for unusually large lion prides, excellent wild dog sightings and the greatest elephant and kudu populations in the country.',
+      desc: 'Afsides, kuperet og vild — Tanzanias største nationalpark. Kendt for usædvanligt store løveflokke, gode observationer af vildhunde og landets største bestande af elefanter og kudu.',
       bestFor: ['lion', 'african-wild-dog', 'greater-kudu', 'african-elephant', 'cheetah']
     },
     {
       id: 'nyerere',
-      name: 'Nyerere National Park (Selous)',
-      size: '30,893 km²',
-      tag: 'Wild dogs & boat safaris',
+      name: 'Nyerere Nationalpark (Selous)',
+      size: '30.893 km²',
+      tag: 'Vildhunde og bådsafarier',
       wiki: 'Nyerere National Park',
       lat: -7.7333, lng: 37.9500,
-      desc: 'Vast miombo woodland in the south, cut by the Rufiji River. Africa’s stronghold for wild dogs, plus boat safaris past hippos and crocodiles.',
+      desc: 'Vidstrakt miombo-skovland i syd, gennemskåret af Rufiji-floden. Afrikas kerneområde for vildhunde plus bådsafarier forbi flodheste og krokodiller.',
       bestFor: ['african-wild-dog', 'hippopotamus', 'nile-crocodile', 'african-elephant', 'greater-kudu']
     }
   ];
@@ -108,565 +109,566 @@
     { id: 'rufiji-river-camp', parkId: 'nyerere', name: 'Rufiji River Camp', type: 'Camp', verified: true, favourite: false, lat: -7.9000, lng: 38.0500 }
   ];
 
-  // status.level: 'lc' | 'nt' | 'vu' | 'en' | 'cr' | 'ne'
+  // status.level: 'lc' | 'nt' | 'vu' | 'en' | 'cr' | 'ne' (IUCN-kategorier)
+  // name = dansk navn, nameEn = engelsk navn (bruges i søgning)
   var SPECIES = [
     // ---- Big Five ----
     {
-      id: 'lion', name: 'Lion', latin: 'Panthera leo', swahili: 'Simba', category: 'mammal',
+      id: 'lion', name: 'Løve', nameEn: 'Lion', latin: 'Panthera leo', swahili: 'Simba', category: 'mammal',
       bigFive: true, wiki: 'Lion',
-      status: { level: 'vu', label: 'Vulnerable', note: 'declining populations outside protected areas.' },
+      status: { level: 'vu', label: 'Sårbar', note: 'aftagende bestande uden for beskyttede områder.' },
       facts: [
-        'The only truly social cat — prides of related females, their cubs and a coalition of males.',
-        'Tanzania holds one of Africa’s largest lion populations, with the Serengeti and Ruaha especially strong.',
-        'Males defend territory with roars that can carry 8 km across open plains.',
-        'Lake Manyara is famous for its tree-climbing lions, a behaviour seen in few populations worldwide.'
+        'Den eneste kat, der lever i flok — stoltheder af beslægtede hunner, deres unger og en koalition af hanner.',
+        'Tanzania har en af Afrikas største løvebestande, med Serengeti og Ruaha som særligt stærke områder.',
+        'Hanners brøl forsvarer territoriet og kan bære 8 km over åbne sletter.',
+        'Lake Manyara er berømt for sine træklatrende løver — en adfærd, der ses hos få bestande i verden.'
       ],
       parks: ['serengeti', 'ngorongoro', 'ruaha', 'nyerere', 'lake-manyara']
     },
     {
-      id: 'leopard', name: 'African Leopard', latin: 'Panthera pardus', swahili: 'Chui', category: 'mammal',
+      id: 'leopard', name: 'Leopard', nameEn: 'African Leopard', latin: 'Panthera pardus', swahili: 'Chui', category: 'mammal',
       bigFive: true, wiki: 'African leopard',
-      status: { level: 'vu', label: 'Vulnerable', note: 'elusive and threatened by habitat loss.' },
+      status: { level: 'vu', label: 'Sårbar', note: 'sky og truet af habitattab.' },
       facts: [
-        'Solitary, nocturnal and incredibly strong — it hauls carcasses twice its own weight into trees.',
-        'Rosette spots are unique to each individual, like fingerprints.',
-        'Seronera valley in the Serengeti and the Ngorongoro highlands are classic leopard country.',
-        'Often seen draped over sausage-tree branches at dusk.'
+        'Enlig, nataktiv og utrolig stærk — den slæber bytte, der vejer dobbelt så meget som den selv, op i træerne.',
+        'Rosetmønsteret i pelsen er unikt for hvert individ, som fingeraftryk.',
+        'Seronera-dalen i Serengeti og Ngorongoro-højlandet er klassisk leopardterræn.',
+        'Ses ofte liggende ud over grenene på pølsetræer i skumringen.'
       ],
       parks: ['serengeti', 'ngorongoro', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'african-elephant', name: 'African Bush Elephant', latin: 'Loxodonta africana', swahili: 'Tembo', category: 'mammal',
+      id: 'african-elephant', name: 'Afrikansk elefant', nameEn: 'African Bush Elephant', latin: 'Loxodonta africana', swahili: 'Tembo', category: 'mammal',
       bigFive: true, wiki: 'African bush elephant',
-      status: { level: 'en', label: 'Endangered', note: 'poaching and habitat fragmentation.' },
+      status: { level: 'en', label: 'Truet', note: 'krybskytteri og opsplitning af levesteder.' },
       facts: [
-        'The largest land animal on Earth — bulls can exceed 6 tonnes.',
-        'Tarangire’s dry-season herds gather in numbers seen almost nowhere else.',
-        'Elephants communicate with infrasound rumbles that travel through the ground.',
-        'A matriarch can remember water sources across years of drought.'
+        'Verdens største landlevende dyr — tyre kan veje over 6 ton.',
+        'Tarangires elefantflokke samles i tørsæsonen i antal, man ser næsten ingen andre steder.',
+        'Elefanter kommunikerer med infralyds-brummen, der rejser gennem jorden.',
+        'En matriark kan huske vandhuller gennem år med tørke.'
       ],
       parks: ['tarangire', 'serengeti', 'ngorongoro', 'ruaha', 'nyerere', 'lake-manyara']
     },
     {
-      id: 'african-buffalo', name: 'African Buffalo', latin: 'Syncerus caffer', swahili: 'Nyati', category: 'mammal',
+      id: 'african-buffalo', name: 'Kafferbøffel', nameEn: 'African Buffalo', latin: 'Syncerus caffer', swahili: 'Nyati', category: 'mammal',
       bigFive: true, wiki: 'African buffalo',
-      status: { level: 'nt', label: 'Near Threatened', note: 'susceptible to cattle-borne diseases.' },
+      status: { level: 'nt', label: 'Næsten truet', note: 'modtagelig for kvægbårne sygdomme.' },
       facts: [
-        'One of the “Big Five” and considered the most dangerous to walkers — buffaloes ambush predators and people alike.',
-        'Herds merge into massive aggregations of over 1,000 animals on the Serengeti plains.',
-        'Old bulls, called dagga boys, often go solo and are highly unpredictable.',
-        'Ngorongoro Crater holds a dense, habituated population.'
+        'En af "Big Five" og regnet for den farligste at møde til fods — bøfler bagholder både rovdyr og mennesker.',
+        'Flokke smelter sammen til enorme samlinger på over 1.000 dyr på Serengetis sletter.',
+        'Gamle tyre, kaldet dagga boys, går ofte alene og er yderst uforudsigelige.',
+        'Ngorongoro-krateret har en tæt, tilvænnet bestand.'
       ],
       parks: ['serengeti', 'ngorongoro', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'black-rhino', name: 'Black Rhinoceros', latin: 'Diceros bicornis', swahili: 'Kifaru', category: 'mammal',
+      id: 'black-rhino', name: 'Sort næsehorn', nameEn: 'Black Rhinoceros', latin: 'Diceros bicornis', swahili: 'Kifaru', category: 'mammal',
       bigFive: true, wiki: 'Black rhinoceros',
-      status: { level: 'cr', label: 'Critically Endangered', note: 'poaching for horn.' },
+      status: { level: 'cr', label: 'Kritisk truet', note: 'krybskytteri efter horn.' },
       facts: [
-        'Despite the name, its colour comes from the local soil — the name refers to the pointed (hook) upper lip.',
-        'Ngorongoro Crater is one of the most reliable places on Earth to see wild black rhino.',
-        'Fewer than 1,000 mature individuals remain in Tanzania, heavily protected.',
-        'A browser, it feeds on woody plants using its prehensile lip.'
+        'Trods navnet stammer farven fra den lokale jord — navnet henviser til den spidse (krogede) overlæbe.',
+        'Ngorongoro-krateret er et af verdens mest pålidelige steder at se vilde sorte næsehorn.',
+        'Færre end 1.000 voksne individer findes i Tanzania, hvor de er stærkt beskyttede.',
+        'Den æder vedplanter med sin gribende læbe.'
       ],
       parks: ['ngorongoro', 'serengeti']
     },
-    // ---- Other mammals ----
+    // ---- Øvrige pattedyr ----
     {
-      id: 'cheetah', name: 'Cheetah', latin: 'Acinonyx jubatus', swahili: 'Duma', category: 'mammal',
+      id: 'cheetah', name: 'Gepard', nameEn: 'Cheetah', latin: 'Acinonyx jubatus', swahili: 'Duma', category: 'mammal',
       wiki: 'Cheetah',
-      status: { level: 'vu', label: 'Vulnerable', note: 'low genetic diversity and habitat loss.' },
+      status: { level: 'vu', label: 'Sårbar', note: 'lav genetisk diversitet og habitattab.' },
       facts: [
-        'The fastest land animal — 0 to 100 km/h in about three seconds.',
-        'Hunts by day, often using termite mounds as lookout points.',
-        'The Serengeti’s open plains support one of the healthiest cheetah populations in Africa.',
-        'Unlike other big cats, it cannot roar — it chirps and purrs.'
+        'Verdens hurtigste landdyr — 0 til 100 km/t på cirka tre sekunder.',
+        'Jager om dagen og bruger ofte termitboer som udkigsposter.',
+        'Serengetis åbne sletter har en af Afrikas sundeste gepardbestande.',
+        'I modsætning til andre store kattedyr kan den ikke brøle — den kvidrer og spinder.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'ruaha']
     },
     {
-      id: 'masai-giraffe', name: 'Masai Giraffe', latin: 'Giraffa tippelskirchi', swahili: 'Twiga', category: 'mammal',
+      id: 'masai-giraffe', name: 'Masajiraf', nameEn: 'Masai Giraffe', latin: 'Giraffa tippelskirchi', swahili: 'Twiga', category: 'mammal',
       wiki: 'Masai giraffe',
-      status: { level: 'en', label: 'Endangered', note: 'poaching and habitat loss.' },
+      status: { level: 'en', label: 'Truet', note: 'krybskytteri og habitattab.' },
       facts: [
-        'Tanzania’s national animal, with jagged, star-like spots unique to the subspecies.',
-        'The tallest land animal — males reach up to 5.5 m.',
-        'A 45 cm tongue strips leaves from acacia crowns other browsers cannot reach.',
-        'Only around 35,000 remain in the wild, mostly in Tanzania and Kenya.'
+        'Tanzanias nationaldyr med takkede, stjerneagtige pletter, der er unikke for underarten.',
+        'Verdens højeste landdyr — hanner når op til 5,5 m.',
+        'En 45 cm lang tunge stripper blade fra akaciekroner, som andre browsere ikke kan nå.',
+        'Kun omkring 35.000 findes vildt, mest i Tanzania og Kenya.'
       ],
       parks: ['serengeti', 'tarangire', 'lake-manyara', 'ruaha', 'ngorongoro', 'nyerere']
     },
     {
-      id: 'plains-zebra', name: 'Plains Zebra', latin: 'Equus quagga', swahili: 'Pundamilia', category: 'mammal',
+      id: 'plains-zebra', name: 'Slettezebra', nameEn: 'Plains Zebra', latin: 'Equus quagga', swahili: 'Pundamilia', category: 'mammal',
       wiki: 'Plains zebra',
-      status: { level: 'nt', label: 'Near Threatened', note: 'declining in parts of its range.' },
+      status: { level: 'nt', label: 'Næsten truet', note: 'aftagende i dele af udbredelsesområdet.' },
       facts: [
-        'Every zebra’s stripe pattern is unique; stripe patterns may help deter biting flies.',
-        'Joins the Great Migration in herds of hundreds of thousands alongside wildebeest.',
-        'Stallions defend harems with loud barking calls.'
+        'Hver zebras stribemønster er unikt; striberne menes at hjælpe mod stikkende fluer.',
+        'Deltager i den store migration i flokke på hundredtusinder sammen med gnuer.',
+        'Hingste forsvarer deres harem med høje gøende kald.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'blue-wildebeest', name: 'Blue Wildebeest', latin: 'Connochaetes taurinus', swahili: 'Nyumbu', category: 'mammal',
+      id: 'blue-wildebeest', name: 'Blå gnu', nameEn: 'Blue Wildebeest', latin: 'Connochaetes taurinus', swahili: 'Nyumbu', category: 'mammal',
       wiki: 'Blue wildebeest',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Up to 1.5 million take part in the Serengeti Great Migration — the largest overland mammal migration on Earth.',
-        'Calving season (Feb–Mar) sees around 8,000 calves born per day on the short-grass plains.',
-        'Their grazing opens the way for zebras and gazelles that follow behind.'
+        'Op til 1,5 millioner deltager i Serengetis store migration — verdens største landbaserede pattedyrsmigration.',
+        'I kælvningssæsonen (feb.–mar.) fødes omkring 8.000 kalve om dagen på kortgrassletter.',
+        'Deres græsning åbner vejen for zebraer og gaseller, der følger efter.'
       ],
       parks: ['serengeti', 'ngorongoro']
     },
     {
-      id: 'hippopotamus', name: 'Hippopotamus', latin: 'Hippopotamus amphibius', swahili: 'Kiboko', category: 'mammal',
+      id: 'hippopotamus', name: 'Flodhest', nameEn: 'Hippopotamus', latin: 'Hippopotamus amphibius', swahili: 'Kiboko', category: 'mammal',
       wiki: 'Hippopotamus',
-      status: { level: 'vu', label: 'Vulnerable', note: 'habitat loss and drought.' },
+      status: { level: 'vu', label: 'Sårbar', note: 'habitattab og tørke.' },
       facts: [
-        'Spends up to 16 hours a day submerged to keep cool under the African sun.',
-        'Despite its bulk it can run at 30 km/h and is among Africa’s most dangerous animals.',
-        'The Rufiji River in Nyerere and the Grumeti in the Serengeti hold large pods.'
+        'Tilbringer op til 16 timer om dagen neddykket for at holde sig kølig under den afrikanske sol.',
+        'Trods sin vægt kan den løbe 30 km/t og er blandt Afrikas farligste dyr.',
+        'Rufiji-floden i Nyerere og Grumeti i Serengeti har store flokke.'
       ],
       parks: ['nyerere', 'serengeti', 'lake-manyara', 'ruaha']
     },
     {
-      id: 'impala', name: 'Impala', latin: 'Aepyceros melampus', swahili: 'Swala pala', category: 'mammal',
+      id: 'impala', name: 'Impala', nameEn: 'Impala', latin: 'Aepyceros melampus', swahili: 'Swala pala', category: 'mammal',
       wiki: 'Impala',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'The most widespread antelope on Safari — recognisable by the black “M” stripes on its rear.',
-        'Can leap 3 m high and 10 m long to escape predators.',
-        'Males are territorial during the rut and fight with dramatic clashes of horns.'
+        'Den mest udbredte antilope på safari — genkendelig på de sorte "M"-striber på bagdelen.',
+        'Kan springe 3 m højt og 10 m langt for at undslippe rovdyr.',
+        'Hanner er territoriale under brunst og kæmper med dramatiske hornstød.'
       ],
       parks: ['serengeti', 'tarangire', 'lake-manyara', 'ruaha', 'nyerere', 'ngorongoro']
     },
     {
-      id: 'thomsons-gazelle', name: 'Thomson’s Gazelle', latin: 'Eudorcas thomsonii', swahili: 'Swala Toma', category: 'mammal',
+      id: 'thomsons-gazelle', name: 'Thomsons gaselle', nameEn: 'Thomson’s Gazelle', latin: 'Eudorcas thomsonii', swahili: 'Swala Toma', category: 'mammal',
       wiki: "Thomson's gazelle",
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Known affectionately as a “Tommie” — the small, fast gazelle of the short-grass plains.',
-        'Herds number in the hundreds of thousands during the migration.',
-        'Performs stiff-legged “pronking” jumps to signal fitness to predators.'
+        'Kærligt kaldet en "Tommie" — den lille, hurtige gaselle på kortgrassletter.',
+        'Flokke tæller hundredtusinder under migrationen.',
+        'Udfører stivbenede "pronking"-spring for at signalere kondition over for rovdyr.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire']
     },
     {
-      id: 'grants-gazelle', name: 'Grant’s Gazelle', latin: 'Nanger granti', swahili: 'Swala Granti', category: 'mammal',
+      id: 'grants-gazelle', name: 'Grants gaselle', nameEn: 'Grant’s Gazelle', latin: 'Nanger granti', swahili: 'Swala Granti', category: 'mammal',
       wiki: "Grant's gazelle",
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Larger than Thomson’s gazelle, with a plain rump and long, lyre-shaped horns.',
-        'Can go long periods without drinking, getting moisture from browse.',
-        'Often seen standing over thomson’s gazelle fawns — a misleading “babysitting” behaviour.'
+        'Større end Thomsons gaselle med ensfarvet bagdel og lange, lyreformede horn.',
+        'Kan klare sig længe uden at drikke og får væske fra føden.',
+        'Ses ofte stående over Thomsons gaselle-kalve — en misvisende "barnepige"-adfærd.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'ruaha']
     },
     {
-      id: 'steenbok', name: 'Steenbok', latin: 'Raphicerus campestris', category: 'mammal',
+      id: 'steenbok', name: 'Steenbok', nameEn: 'Steenbok', latin: 'Raphicerus campestris', category: 'mammal',
       wiki: 'Steenbok',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A tiny, rufous antelope of open plains — usually seen alone or in pairs.',
-        'Freezes flat against the ground when threatened, then bolts in zig-zag leaps.',
-        'Named from the Afrikaans for “stone buck”.'
+        'En lille, rødbrun antilope på åbne sletter — ses som regel alene eller parvis.',
+        'Fryser fladt mod jorden ved fare og flygter derefter i zigzag-spring.',
+        'Navnet stammer fra afrikaans og betyder "stenbuk".'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire']
     },
     {
-      id: 'spotted-hyena', name: 'Spotted Hyena', latin: 'Crocuta crocuta', swahili: 'Fisi', category: 'mammal',
+      id: 'spotted-hyena', name: 'Plettet hyæne', nameEn: 'Spotted Hyena', latin: 'Crocuta crocuta', swahili: 'Fisi', category: 'mammal',
       wiki: 'Spotted hyena',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A skilled hunter in its own right — most of its food is killed by the clan, not stolen.',
-        'Clans are led by dominant females and can number over 80 individuals.',
-        'Its whooping calls carry several kilometres across the plains at night.',
-        'Ngorongoro Crater holds one of the densest clan populations studied anywhere.'
+        'En dygtig jæger i egen ret — det meste af føden nedlægges af klanen, ikke stjålet.',
+        'Klaner ledes af dominerende hunner og kan tælle over 80 individer.',
+        'Dens hylende kald bærer flere kilometer over sletterne om natten.',
+        'Ngorongoro-krateret har en af de tætteste klanbestande, der er studeret noget sted.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'ruaha', 'nyerere', 'lake-manyara']
     },
     {
-      id: 'african-wild-dog', name: 'African Wild Dog', latin: 'Lycaon pictus', swahili: 'Mbwa mwitu', category: 'mammal',
+      id: 'african-wild-dog', name: 'Afrikansk vildhund', nameEn: 'African Wild Dog', latin: 'Lycaon pictus', swahili: 'Mbwa mwitu', category: 'mammal',
       wiki: 'African wild dog',
-      status: { level: 'en', label: 'Endangered', note: 'habitat fragmentation and disease.' },
+      status: { level: 'en', label: 'Truet', note: 'opsplitning af levesteder og sygdomme.' },
       facts: [
-        'Also called the painted dog — every individual has a unique coat pattern.',
-        'Hunts cooperatively with astonishing success rates, often above 60%.',
-        'Nyerere (Selous) and Ruaha are Tanzania’s strongholds for the species.',
-        'Fewer than 6,000 remain across all of Africa.'
+        'Også kaldet den malede hund — hvert individ har et unikt pelsmønster.',
+        'Jager samarbejdende med forbløffende succesrate, ofte over 60 %.',
+        'Nyerere (Selous) og Ruaha er Tanzanias kerneområder for arten.',
+        'Færre end 6.000 findes i hele Afrika.'
       ],
       parks: ['nyerere', 'ruaha', 'serengeti']
     },
     {
-      id: 'black-backed-jackal', name: 'Black-backed Jackal', latin: 'Lupulella mesomelas', swahili: 'Mbweha', category: 'mammal',
+      id: 'black-backed-jackal', name: 'Sortrygget sjakal', nameEn: 'Black-backed Jackal', latin: 'Lupulella mesomelas', swahili: 'Mbweha', category: 'mammal',
       wiki: 'Black-backed jackal',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A small, fox-like canid with a silver-saddle back, common on the Serengeti short-grass plains.',
-        'Pairs mate for life and defend small territories together.',
-        'Often follows larger predators to scavenge leftovers.'
+        'En lille, rævelignende hundeart med sølvsadel på ryggen, almindelig på Serengetis kortgrassletter.',
+        'Par holder sammen hele livet og forsvarer små territorier i fællesskab.',
+        'Følger ofte større rovdyr for at æde rester.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire']
     },
     {
-      id: 'warthog', name: 'Common Warthog', latin: 'Phacochoerus africanus', swahili: 'Ngiri', category: 'mammal',
+      id: 'warthog', name: 'Vortesvin', nameEn: 'Common Warthog', latin: 'Phacochoerus africanus', swahili: 'Ngiri', category: 'mammal',
       wiki: 'Common warthog',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Runs with its tail held high — a classic safari sighting.',
-        'Kneels on calloused wrists to graze short grass.',
-        'Loves wallowing in mud to cool down and avoid parasites.'
+        'Løber med halen højt hævet — et klassisk safari-syn.',
+        'Knæler på fortykkede håndled for at græsse kort græs.',
+        'Elsker at vade i mudder for at køle af og undgå parasitter.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'olive-baboon', name: 'Olive Baboon', latin: 'Papio anubis', swahili: 'Nyani', category: 'mammal',
+      id: 'olive-baboon', name: 'Olivenbavian', nameEn: 'Olive Baboon', latin: 'Papio anubis', swahili: 'Nyani', category: 'mammal',
       wiki: 'Olive baboon',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Lake Manyara’s groundwater forest holds famously large, habituated troops.',
-        'Highly intelligent and opportunistic — hold onto your snacks!',
-        'Troops sleep in trees or on cliffs for safety from leopards.'
+        'Lake Manyaras grundvandsskov har berømte store, tilvænnede flokke.',
+        'Meget intelligent og opportunistisk — hold godt fast i dine snacks!',
+        'Flokke sover i træer eller på klipper for at være i sikkerhed for leoparder.'
       ],
       parks: ['lake-manyara', 'serengeti', 'ngorongoro', 'tarangire', 'ruaha']
     },
     {
-      id: 'vervet-monkey', name: 'Vervet Monkey', latin: 'Chlorocebus pygerythrus', swahili: 'Tumbili', category: 'mammal',
+      id: 'vervet-monkey', name: 'Vervetabe', nameEn: 'Vervet Monkey', latin: 'Chlorocebus pygerythrus', swahili: 'Tumbili', category: 'mammal',
       wiki: 'Vervet monkey',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Identifiable by its black face and white brow-band.',
-        'Uses distinct alarm calls for different predators — eagles, leopards and snakes.',
-        'Common around lodges and picnic sites, where it becomes boldly habituated.'
+        'Kendes på sit sorte ansigt og hvide pandebånd.',
+        'Bruger forskellige alarmkald for forskellige rovdyr — ørne, leoparder og slanger.',
+        'Almindelig omkring lodges og picnicsteder, hvor den bliver dristigt tilvænnet.'
       ],
       parks: ['lake-manyara', 'serengeti', 'tarangire', 'ngorongoro']
     },
     {
-      id: 'aardvark', name: 'Aardvark', latin: 'Orycteropus afer', swahili: 'Mhanga', category: 'mammal',
+      id: 'aardvark', name: 'Jordsvin', nameEn: 'Aardvark', latin: 'Orycteropus afer', swahili: 'Mhanga', category: 'mammal',
       wiki: 'Aardvark',
-      status: { level: 'lc', label: 'Least Concern', note: 'but declining.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'men aftagende.' },
       facts: [
-        'A nocturnal, pig-like mammal that feeds almost exclusively on ants and termites.',
-        'Its name means “earth pig” in Afrikaans.',
-        'Can close its nostrils and ears while digging to keep insects out.',
-        'Rarely seen on daytime game drives — look on night drives in Tarangire and Ruaha.'
+        'Et nataktivt, griselignende pattedyr, der næsten udelukkende lever af myrer og termitter.',
+        'Navnet betyder "jordgris" på afrikaans.',
+        'Kan lukke næsebor og ører under gravning for at holde insekter ude.',
+        'Ses sjældent på daglige game drives — kig efter den på natsafarier i Tarangire og Ruaha.'
       ],
       parks: ['tarangire', 'ruaha', 'nyerere', 'serengeti']
     },
     {
-      id: 'aardwolf', name: 'Aardwolf', latin: 'Proteles cristata', swahili: 'Fisi ya Nkole', category: 'mammal',
+      id: 'aardwolf', name: 'Jordulv', nameEn: 'Aardwolf', latin: 'Proteles cristata', swahili: 'Fisi ya Nkole', category: 'mammal',
       wiki: 'Aardwolf',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A hyena family member that eats almost nothing but termites — up to 300,000 in one night.',
-        'Shy and nocturnal, it raises its mane to look larger when threatened.',
-        'Unlike other hyenas, it has weak jaws and does not scavenge large carcasses.'
+        'Et medlem af hyænefamilien, der næsten udelukkende æder termitter — op til 300.000 på én nat.',
+        'Sky og nataktiv; den rejser manen for at se større ud, når den trues.',
+        'I modsætning til andre hyæner har den svage kæber og æder ikke store ådsler.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire']
     },
     {
-      id: 'bat-eared-fox', name: 'Bat-eared Fox', latin: 'Otocyon megalotis', swahili: 'Soka', category: 'mammal',
+      id: 'bat-eared-fox', name: 'Storøret ræv', nameEn: 'Bat-eared Fox', latin: 'Otocyon megalotis', swahili: 'Soka', category: 'mammal',
       wiki: 'Bat-eared fox',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Enormous ears — up to 13 cm — locate termites and beetles underground.',
-        'Almost entirely insectivorous, unusual among canids.',
-        'Often seen in pairs on the Serengeti plains at dusk.'
+        'Enorme ører — op til 13 cm — lokaliserer termitter og biller under jorden.',
+        'Næsten udelukkende insektædende, usædvanligt blandt hunde.',
+        'Ses ofte parvis på Serengetis sletter i skumringen.'
       ],
       parks: ['serengeti', 'ngorongoro']
     },
     {
-      id: 'serval', name: 'Serval', latin: 'Leptailurus serval', swahili: 'Mundo', category: 'mammal',
+      id: 'serval', name: 'Serval', nameEn: 'Serval', latin: 'Leptailurus serval', swahili: 'Mundo', category: 'mammal',
       wiki: 'Serval',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A medium-sized cat with huge ears and long legs, built for hunting in tall grass.',
-        'Can leap over 2 m vertically to catch birds in flight.',
-        'Most active at dawn and dusk along wetland edges.'
+        'En mellemstor kat med store ører og lange ben, bygget til jagt i højt græs.',
+        'Kan springe over 2 m lodret for at fange fugle i flugten.',
+        'Mest aktiv ved daggry og skumring langs vådområder.'
       ],
       parks: ['serengeti', 'ngorongoro', 'lake-manyara', 'ruaha']
     },
     {
-      id: 'common-eland', name: 'Common Eland', latin: 'Taurotragus oryx', swahili: 'Pofu', category: 'mammal',
+      id: 'common-eland', name: 'Eland', nameEn: 'Common Eland', latin: 'Taurotragus oryx', swahili: 'Pofu', category: 'mammal',
       wiki: 'Common eland',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'The largest antelope in the world — bulls can weigh over 900 kg.',
-        'Despite its size it can jump 2.5 m from a standstill.',
-        'Males make a loud clicking sound with their leg joints while walking.'
+        'Verdens største antilope — tyre kan veje over 900 kg.',
+        'Trods størrelsen kan den springe 2,5 m fra stilstand.',
+        'Hanner laver en høj klikkende lyd med benleddene, når de går.'
       ],
       parks: ['serengeti', 'ngorongoro', 'ruaha', 'tarangire']
     },
     {
-      id: 'greater-kudu', name: 'Greater Kudu', latin: 'Tragelaphus strepsiceros', swahili: 'Tandala', category: 'mammal',
+      id: 'greater-kudu', name: 'Stor kudu', nameEn: 'Greater Kudu', latin: 'Tragelaphus strepsiceros', swahili: 'Tandala', category: 'mammal',
       wiki: 'Greater kudu',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A majestic woodland antelope; bulls carry enormous spiral horns up to 1.8 m long.',
-        'Ruaha is famous for its exceptional kudu population.',
-        'Vertical white stripes help break up its outline in dappled woodland light.'
+        'En majestætisk skovantilope; tyre bærer enorme spiralhorn op til 1,8 m lange.',
+        'Ruaha er berømt for sin enestående kudubestand.',
+        'Lodrette hvide striber hjælper med at bryde dens omrids i skovens plettede lys.'
       ],
       parks: ['ruaha', 'nyerere', 'tarangire']
     },
     {
-      id: 'waterbuck', name: 'Waterbuck', latin: 'Kobus ellipsiprymnus', swahili: 'Kuro', category: 'mammal',
+      id: 'waterbuck', name: 'Vandbuk', nameEn: 'Waterbuck', latin: 'Kobus ellipsiprymnus', swahili: 'Kuro', category: 'mammal',
       wiki: 'Waterbuck',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Always found near water — it enters water to escape predators.',
-        'Its shaggy coat secretes an oily, musky substance that smells strongly.',
-        'The white ring on its rump gives it the nickname “the toilet-seat antelope”.'
+        'Findes altid nær vand — den søger mod vand for at undslippe rovdyr.',
+        'Den buskede pels udskiller et olieagtigt, moskusagtigt stof med stærk lugt.',
+        'Den hvide ring på bagdelen har givet den tilnavnet "toiletsæde-antilopen".'
       ],
       parks: ['tarangire', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'cokes-hartebeest', name: 'Coke’s Hartebeest', latin: 'Alcelaphus buselaphus cokii', swahili: 'Kongoni', category: 'mammal',
+      id: 'cokes-hartebeest', name: 'Kongoni', nameEn: 'Coke’s Hartebeest', latin: 'Alcelaphus buselaphus cokii', swahili: 'Kongoni', category: 'mammal',
       wiki: "Coke's hartebeest",
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A long-faced antelope of open plains, built for endurance running.',
-        'Sentinel animals take turns watching for predators while others graze.',
-        'Common on the Serengeti plains and in Nyerere.'
+        'En langhovedet antilope på åbne sletter, bygget til udholdenhedsløb.',
+        'Vagtdyr skiftes til at holde udkig efter rovdyr, mens andre græsser.',
+        'Almindelig på Serengetis sletter og i Nyerere.'
       ],
       parks: ['serengeti', 'tarangire', 'nyerere']
     },
     {
-      id: 'topi', name: 'Topi', latin: 'Damaliscus lunatus jimsoni', swahili: 'Nyamera', category: 'mammal',
+      id: 'topi', name: 'Topi', nameEn: 'Topi', latin: 'Damaliscus lunatus jimsoni', swahili: 'Nyamera', category: 'mammal',
       wiki: 'Topi',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A glossy, dark antelope with a long face — among the fastest antelopes over distance.',
-        'Males lek on traditional display grounds, defending tiny territories.',
-        'The Serengeti’s woodland edges are classic topi habitat.'
+        'En blank, mørk antilope med langt hoved — blandt de hurtigste antiloper over distance.',
+        'Hanner spiller på traditionelle samlingspladser og forsvarer små territorier.',
+        'Serengetis skovkanter er klassisk topi-terræn.'
       ],
       parks: ['serengeti', 'nyerere']
     },
     {
-      id: 'fringe-eared-oryx', name: 'Fringe-eared Oryx', latin: 'Oryx beisa', swahili: 'Choro', category: 'mammal',
+      id: 'fringe-eared-oryx', name: 'Østafrikansk oryx', nameEn: 'Fringe-eared Oryx', latin: 'Oryx beisa', swahili: 'Choro', category: 'mammal',
       wiki: 'East African oryx',
-      status: { level: 'nt', label: 'Near Threatened', note: 'declining outside protected areas.' },
+      status: { level: 'nt', label: 'Næsten truet', note: 'aftagende uden for beskyttede områder.' },
       facts: [
-        'A pale, straight-horned antelope of arid northern and central Tanzania.',
-        'Can survive extended droughts by raising its body temperature to avoid sweating.',
-        'Usually seen in small herds on dry plains.'
+        'En bleg, ligehornet antilope fra det tørre nordlige og centrale Tanzania.',
+        'Kan overleve længere tørke ved at hæve kropstemperaturen for at undgå sved.',
+        'Ses som regel i små flokke på tørre sletter.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'ruaha']
     },
     {
-      id: 'kirks-dikdik', name: 'Kirk’s Dik-dik', latin: 'Madoqua kirkii', swahili: 'Digidigi', category: 'mammal',
+      id: 'kirks-dikdik', name: 'Kirks dik-dik', nameEn: 'Kirk’s Dik-dik', latin: 'Madoqua kirkii', swahili: 'Digidigi', category: 'mammal',
       wiki: "Kirk's dik-dik",
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'One of the smallest antelopes — adults weigh only 4–6 kg.',
-        'Named for its alarm call: a repeated “dik-dik” whistle.',
-        'Pairs mate for life and defend small territories in dry bush.'
+        'En af de mindste antiloper — voksne vejer kun 4–6 kg.',
+        'Opkaldt efter sit alarmkald: en gentagen "dik-dik"-fløjten.',
+        'Par holder sammen hele livet og forsvarer små territorier i tør busk.'
       ],
       parks: ['tarangire', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'ground-pangolin', name: 'Ground Pangolin', latin: 'Smutsia temminckii', swahili: 'Kakenge', category: 'mammal',
+      id: 'ground-pangolin', name: 'Skældyr', nameEn: 'Ground Pangolin', latin: 'Smutsia temminckii', swahili: 'Kakenge', category: 'mammal',
       wiki: 'Ground pangolin',
-      status: { level: 'en', label: 'Endangered', note: 'poached for scales and bushmeat.' },
+      status: { level: 'en', label: 'Truet', note: 'jaget for sine skæl og sit kød.' },
       facts: [
-        'The only mammal covered in large keratin scales — it rolls into a ball when threatened.',
-        'Feeds on ants and termites with a tongue longer than its body.',
-        'Extremely rarely seen; most sightings happen on night drives.'
+        'Det eneste pattedyr dækket af store hornskæl — den ruller sig sammen til en kugle ved fare.',
+        'Æder myrer og termitter med en tunge, der er længere end kroppen.',
+        'Ekstremt sjælden at se; de fleste observationer sker på natsafarier.'
       ],
       parks: ['tarangire', 'ruaha', 'nyerere', 'serengeti']
     },
     {
-      id: 'cape-porcupine', name: 'Cape Porcupine', latin: 'Hystrix africaeaustralis', swahili: 'Nungu', category: 'mammal',
+      id: 'cape-porcupine', name: 'Sydafrikansk pigsvin', nameEn: 'Cape Porcupine', latin: 'Hystrix africaeaustralis', swahili: 'Nungu', category: 'mammal',
       wiki: 'Cape porcupine',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Africa’s largest rodent — its quills can exceed 30 cm.',
-        'Rattles its tail quills as a warning before charging backwards.',
-        'Strictly nocturnal; look for diggings and quills on morning drives.'
+        'Afrikas største gnaver — dens pigge kan overstige 30 cm.',
+        'Rasler med halepiggene som advarsel, før den angriber baglæns.',
+        'Strengt nataktiv; kig efter opgravinger og pigge på morgenturene.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'brown-greater-galago', name: 'Brown Greater Galago', latin: 'Otolemur crassicaudatus', swahili: 'Komba', category: 'mammal',
+      id: 'brown-greater-galago', name: 'Stor galago', nameEn: 'Brown Greater Galago', latin: 'Otolemur crassicaudatus', swahili: 'Komba', category: 'mammal',
       wiki: 'Brown greater galago',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A big-eyed, nocturnal primate also known as the thick-tailed bushbaby.',
-        'Communicates with loud, carrying calls at night — listen on evening drives.',
-        'Has specialised toothcombs for grooming and tapping tree gum.'
+        'En storøjet, nataktiv primat, også kaldet tykstjertet bushbaby.',
+        'Kommunikerer med høje, bærende kald om natten — lyt på aftenturene.',
+        'Har specialiserede tandkamme til pelspleje og til at tappe trægummi.'
       ],
       parks: ['lake-manyara', 'tarangire', 'serengeti']
     },
-    // ---- Birds ----
+    // ---- Fugle ----
     {
-      id: 'common-ostrich', name: 'Common Ostrich', latin: 'Struthio camelus', swahili: 'Mbuni', category: 'bird',
+      id: 'common-ostrich', name: 'Struds', nameEn: 'Common Ostrich', latin: 'Struthio camelus', swahili: 'Mbuni', category: 'bird',
       wiki: 'Common ostrich',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'The world’s largest bird — and the fastest on two legs, reaching 70 km/h.',
-        'Males show black-and-white plumes during breeding displays.',
-        'Its egg is the largest of any living bird — about 15 cm across.'
+        'Verdens største fugl — og den hurtigste på to ben med op til 70 km/t.',
+        'Hanner viser sort-hvide fjer under parringsdisplayet.',
+        'Dens æg er det største af alle nulevende fugle — ca. 15 cm i diameter.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'ruaha', 'nyerere']
     },
     {
-      id: 'grey-crowned-crane', name: 'Grey Crowned Crane', latin: 'Balearica regulorum', category: 'bird',
+      id: 'grey-crowned-crane', name: 'Kronetrane', nameEn: 'Grey Crowned Crane', latin: 'Balearica regulorum', category: 'bird',
       wiki: 'Grey crowned crane',
-      status: { level: 'en', label: 'Endangered', note: 'wetland loss and capture for trade.' },
+      status: { level: 'en', label: 'Truet', note: 'tab af vådområder og fangst til handel.' },
       facts: [
-        'A stunning crane with a golden crown of stiff feathers.',
-        'Performs spectacular dancing displays — bowing, jumping and wing-flapping.',
-        'Uganda’s national bird; in Tanzania look for it near wetlands and dams.'
+        'En imponerende trane med en gylden krone af stive fjer.',
+        'Udfører spektakulære danse — bukken, spring og basken med vingerne.',
+        'Ugandas nationalfugl; i Tanzania kig efter den nær vådområder og dæmninger.'
       ],
       parks: ['lake-manyara', 'serengeti', 'tarangire']
     },
     {
-      id: 'lilac-breasted-roller', name: 'Lilac-breasted Roller', latin: 'Coracias caudatus', swahili: 'Rakia', category: 'bird',
+      id: 'lilac-breasted-roller', name: 'Lillaroller', nameEn: 'Lilac-breasted Roller', latin: 'Coracias caudatus', swahili: 'Rakia', category: 'bird',
       wiki: 'Lilac-breasted roller',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Possibly Africa’s most photographed bird — eight colours in one bird.',
-        'Perches prominently on dead branches and wires, scanning for insects.',
-        'The national bird of Kenya and Botswana; common across all Tanzanian parks.'
+        'Måske Afrikas mest fotograferede fugl — otte farver i én fugl.',
+        'Sidder prominente på døde grene og ledninger og spejder efter insekter.',
+        'Kenya og Botswanas nationalfugl; almindelig i alle Tanzanias parker.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'african-fish-eagle', name: 'African Fish Eagle', latin: 'Icthyophaga vocifer', swahili: 'Pungu mwezi', category: 'bird',
+      id: 'african-fish-eagle', name: 'Afrikansk fiskeørn', nameEn: 'African Fish Eagle', latin: 'Icthyophaga vocifer', swahili: 'Pungu mwezi', category: 'bird',
       wiki: 'African fish eagle',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Its ringing call is considered the definitive “sound of Africa”.',
-        'Snatches fish from the water surface with powerful talons.',
-        'Often seen perched over the Rufiji River and Lake Manyara.'
+        'Dens rungende kald regnes for det definitive "Afrikas lyd".',
+        'Napper fisk fra vandoverfladen med kraftige kløer.',
+        'Ses ofte siddende over Rufiji-floden og Lake Manyara.'
       ],
       parks: ['lake-manyara', 'nyerere', 'serengeti', 'ruaha']
     },
     {
-      id: 'greater-flamingo', name: 'Greater Flamingo', latin: 'Phoenicopterus roseus', swahili: 'Fodya', category: 'bird',
+      id: 'greater-flamingo', name: 'Stor flamingo', nameEn: 'Greater Flamingo', latin: 'Phoenicopterus roseus', swahili: 'Fodya', category: 'bird',
       wiki: 'Greater flamingo',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Lake Manyara’s shallows can hold hundreds of thousands of flamingos.',
-        'Its pink colour comes from carotenoid pigments in the algae and brine shrimp it eats.',
-        'Feeds upside-down, filtering water through comb-like plates in its bill.'
+        'Lake Manyaras lave vande kan rumme hundredtusinder af flamingoer.',
+        'Den lyserøde farve stammer fra carotenoider i de alger og saltvandsrejer, den æder.',
+        'Æder med hovedet nedad og filtrerer vand gennem kamagtige plader i næbbet.'
       ],
       parks: ['lake-manyara', 'ngorongoro', 'serengeti']
     },
     {
-      id: 'secretarybird', name: 'Secretarybird', latin: 'Sagittarius serpentarius', category: 'bird',
+      id: 'secretarybird', name: 'Sekretærfugl', nameEn: 'Secretarybird', latin: 'Sagittarius serpentarius', category: 'bird',
       wiki: 'Secretarybird',
-      status: { level: 'en', label: 'Endangered', note: 'habitat loss and disturbance.' },
+      status: { level: 'en', label: 'Truet', note: 'habitattab og forstyrrelse.' },
       facts: [
-        'A long-legged raptor that hunts snakes on foot across open grassland.',
-        'Delivers precise, stunning kicks to subdue prey — powerful enough to kill a snake instantly.',
-        'Named for the quill-like crest feathers that resemble old-fashioned secretaries’ pens.'
+        'En langbenet rovfugl, der jager slanger til fods over åbent græsland.',
+        'Leverer præcise, lammende spark — kraftige nok til at dræbe en slange øjeblikkeligt.',
+        'Opkaldt efter de penne-lignende nakkefjer, der minder om gammeldags sekretærers penne.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire']
     },
     {
-      id: 'helmeted-guineafowl', name: 'Helmeted Guineafowl', latin: 'Numida meleagris', swahili: 'Kanga', category: 'bird',
+      id: 'helmeted-guineafowl', name: 'Hjelmet perlehøne', nameEn: 'Helmeted Guineafowl', latin: 'Numida meleagris', swahili: 'Kanga', category: 'bird',
       wiki: 'Helmeted guineafowl',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Travels in noisy, chattering flocks across the savanna.',
-        'Its call gives rise to the Swahili name “Kanga”.',
-        'Roosts in trees at night, safe from ground predators.'
+        'Færdes i larmende, snadrende flokke over savannen.',
+        'Dens kald har givet det swahiliske navn "Kanga".',
+        'Overnatter i træer om natten, i sikkerhed for rovdyr på jorden.'
       ],
       parks: ['serengeti', 'ngorongoro', 'tarangire', 'lake-manyara', 'ruaha', 'nyerere']
     },
     {
-      id: 'martial-eagle', name: 'Martial Eagle', latin: 'Polemaetus bellicosus', category: 'bird',
+      id: 'martial-eagle', name: 'Kampørn', nameEn: 'Martial Eagle', latin: 'Polemaetus bellicosus', category: 'bird',
       wiki: 'Martial eagle',
-      status: { level: 'en', label: 'Endangered', note: 'persecution and habitat loss.' },
+      status: { level: 'en', label: 'Truet', note: 'forfølgelse og habitattab.' },
       facts: [
-        'Africa’s largest eagle — with a wingspan over 2.5 m.',
-        'Capable of taking prey as large as small antelopes and monitor lizards.',
-        'Soars on thermals over open plains; sightings are always memorable.'
+        'Afrikas største ørn — med et vingefang på over 2,5 m.',
+        'Kan tage bytte så stort som små antiloper og varaner.',
+        'Svæver på termik over åbne sletter; observationer er altid mindeværdige.'
       ],
       parks: ['serengeti', 'ngorongoro', 'ruaha', 'nyerere']
     },
     {
-      id: 'southern-ground-hornbill', name: 'Southern Ground Hornbill', latin: 'Bucorvus leadbeateri', category: 'bird',
+      id: 'southern-ground-hornbill', name: 'Sydlig jordhornfugl', nameEn: 'Southern Ground Hornbill', latin: 'Bucorvus leadbeateri', category: 'bird',
       wiki: 'Southern ground hornbill',
-      status: { level: 'vu', label: 'Vulnerable', note: 'slow breeding and habitat loss.' },
+      status: { level: 'vu', label: 'Sårbar', note: 'langsom formering og habitattab.' },
       facts: [
-        'A large, turkey-sized bird with vivid red throat skin.',
-        'Lives in cooperative groups where only the dominant pair breeds.',
-        'Its deep booming call carries up to 3 km at dawn.'
+        'En stor fugl på størrelse med en kalkun med levende rød halshud.',
+        'Lever i samarbejdende grupper, hvor kun det dominerende par yngler.',
+        'Dens dybe bomende kald bærer op til 3 km ved daggry.'
       ],
       parks: ['serengeti', 'tarangire', 'ruaha']
     },
     {
-      id: 'fischers-lovebird', name: 'Fischer’s Lovebird', latin: 'Agapornis fischeri', category: 'bird',
+      id: 'fischers-lovebird', name: 'Fischers dværgpapegøje', nameEn: 'Fischer’s Lovebird', latin: 'Agapornis fischeri', category: 'bird',
       wiki: "Fischer's lovebird",
-      status: { level: 'nt', label: 'Near Threatened', note: 'trapping for the pet trade.' },
+      status: { level: 'nt', label: 'Næsten truet', note: 'fangst til kæledyrshandel.' },
       facts: [
-        'A small, bright green parrot with an orange-red face.',
-        'Endemic to north-central Tanzania — Tarangire is a prime spot.',
-        'Nests in tree cavities and often seen in chattering flocks near water.'
+        'En lille, klargrøn papegøje med orange-rødt ansigt.',
+        'Endemisk for det nordlige-centrale Tanzania — Tarangire er et oplagt sted.',
+        'Rede i træhuller og ses ofte i snadrende flokke nær vand.'
       ],
       parks: ['tarangire', 'serengeti']
     },
-    // ---- Reptiles ----
+    // ---- Krybdyr ----
     {
-      id: 'nile-crocodile', name: 'Nile Crocodile', latin: 'Crocodylus niloticus', swahili: 'Mamba', category: 'reptile',
+      id: 'nile-crocodile', name: 'Nilkrokodille', nameEn: 'Nile Crocodile', latin: 'Crocodylus niloticus', swahili: 'Mamba', category: 'reptile',
       wiki: 'Nile crocodile',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Africa’s largest crocodilian — males can exceed 5 m.',
-        'An ambush predator that can wait motionless for hours at the water’s edge.',
-        'Boat safaris on the Rufiji River (Nyerere) offer classic sightings.',
-        'Cannot swallow underwater — surfaces to feed.'
+        'Afrikas største krokodille — hanner kan overstige 5 m.',
+        'En bagholdsrovdyr, der kan vente ubevægelig i timevis ved vandkanten.',
+        'Bådsafarier på Rufiji-floden (Nyerere) byder på klassiske observationer.',
+        'Kan ikke synke under vand — den skal op til overfladen for at æde.'
       ],
       parks: ['nyerere', 'serengeti', 'ruaha', 'lake-manyara']
     },
     {
-      id: 'nile-monitor', name: 'Nile Monitor', latin: 'Varanus niloticus', swahili: 'Kinyamvua', category: 'reptile',
+      id: 'nile-monitor', name: 'Nilvaran', nameEn: 'Nile Monitor', latin: 'Varanus niloticus', swahili: 'Kinyamvua', category: 'reptile',
       wiki: 'Nile monitor',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'One of Africa’s largest lizards — over 2 m long including the tail.',
-        'An excellent swimmer and climber, often seen near rivers and dams.',
-        'Raids crocodile nests and is a major predator of eggs.'
+        'En af Afrikas største øgler — over 2 m inklusive halen.',
+        'En fremragende svømmer og klatrer, ofte set nær floder og dæmninger.',
+        'Plyndrer krokodillereder og er en betydelig prædator på æg.'
       ],
       parks: ['lake-manyara', 'serengeti', 'ruaha', 'nyerere']
     },
     {
-      id: 'leopard-tortoise', name: 'Leopard Tortoise', latin: 'Stigmochelys pardalis', swahili: 'Kobe', category: 'reptile',
+      id: 'leopard-tortoise', name: 'Leopardskildpadde', nameEn: 'Leopard Tortoise', latin: 'Stigmochelys pardalis', swahili: 'Kobe', category: 'reptile',
       wiki: 'Leopard tortoise',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'Named for the beautiful yellow-and-black pattern on its shell.',
-        'Can live over 100 years and weigh up to 40 kg.',
-        'Often seen grazing on grasses along roadsides in Tarangire and Ruaha.'
+        'Opkaldt efter det smukke gul-sorte mønster på skjoldet.',
+        'Kan blive over 100 år og veje op til 40 kg.',
+        'Ses ofte græssende langs vejkanter i Tarangire og Ruaha.'
       ],
       parks: ['tarangire', 'ruaha', 'serengeti']
     },
     {
-      id: 'african-rock-python', name: 'African Rock Python', latin: 'Python sebae', swahili: 'Chatu', category: 'reptile',
+      id: 'african-rock-python', name: 'Afrikansk klippepyton', nameEn: 'African Rock Python', latin: 'Python sebae', swahili: 'Chatu', category: 'reptile',
       wiki: 'African rock python',
-      status: { level: 'ne', label: 'Not Evaluated', note: 'widespread; protected under CITES Appendix II.' },
+      status: { level: 'ne', label: 'Ikke evalueret', note: 'udbredt; beskyttet under CITES bilag II.' },
       facts: [
-        'Africa’s largest snake — can exceed 6 m in length.',
-        'A constrictor that ambushes prey near water and in rocky outcrops.',
-        'Tarangire is famous for pythons resting in baobab branches.'
+        'Afrikas største slange — kan overstige 6 m i længden.',
+        'En kvælerslange, der bagholder bytte nær vand og i klippefremspring.',
+        'Tarangire er berømt for pytoner, der hviler i baobabgrene.'
       ],
       parks: ['tarangire', 'serengeti', 'ruaha', 'nyerere']
     },
     {
-      id: 'flap-necked-chameleon', name: 'Flap-necked Chameleon', latin: 'Chamaeleo dilepis', swahili: 'Kinyonga', category: 'reptile',
+      id: 'flap-necked-chameleon', name: 'Flaphalset kamæleon', nameEn: 'Flap-necked Chameleon', latin: 'Chamaeleo dilepis', swahili: 'Kinyonga', category: 'reptile',
       wiki: 'Flap-necked chameleon',
-      status: { level: 'lc', label: 'Least Concern', note: 'stable populations.' },
+      status: { level: 'lc', label: 'Livskraftig', note: 'stabile bestande.' },
       facts: [
-        'A common chameleon of savanna and woodland edges.',
-        'Its independently rotating eyes give 360° vision for spotting insects.',
-        'Displays with a flattened body and inflated throat when threatened.'
+        'En almindelig kamæleon i savanne og skovkanter.',
+        'Dens uafhængigt roterende øjne giver 360° syn til at spotte insekter.',
+        'Viser sig med udfladet krop og oppustet hals, når den trues.'
       ],
       parks: ['lake-manyara', 'tarangire', 'serengeti']
     }
   ];
 
-  var CATEGORY_LABELS = { mammal: 'Mammal', bird: 'Bird', reptile: 'Reptile' };
+  var CATEGORY_LABELS = { mammal: 'Pattedyr', bird: 'Fugl', reptile: 'Krybdyr' };
   var STATUS_COLORS = { lc: '#7fd69b', nt: '#e8d44d', vu: '#f0a035', en: '#f07a3c', cr: '#f05a4d', ne: '#9aa0a6' };
 
   function getSpecies(id) {
@@ -694,7 +696,8 @@
     return list.filter(function (s) {
       if (cat !== 'all' && s.category !== cat) return false;
       if (!q) return true;
-      return (s.name + ' ' + s.latin + ' ' + (s.swahili || '')).toLowerCase().indexOf(q) !== -1;
+      var hay = (s.name + ' ' + (s.nameEn || '') + ' ' + s.latin + ' ' + (s.swahili || '')).toLowerCase();
+      return hay.indexOf(q) !== -1;
     });
   }
 
@@ -744,18 +747,18 @@
   function formatCoord(lat, lng) {
     return Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5);
   }
+  // Dansk 24-timers ur: "09:05", "17:06"
   function formatTime(ts) {
     var d = new Date(ts);
     var h = d.getHours();
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    h = h % 12; if (h === 0) h = 12;
     var m = d.getMinutes();
-    return h + ':' + (m < 10 ? '0' + m : m) + ' ' + ampm;
+    return (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m);
   }
+  // Dansk dato: "18. jan. 2026"
   function formatDate(ts) {
-    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var months = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'];
     var d = new Date(ts);
-    return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+    return d.getDate() + '. ' + months[d.getMonth()] + ' ' + d.getFullYear();
   }
 
   function validateData() {
@@ -764,10 +767,11 @@
     SPECIES.forEach(function (s) {
       if (ids[s.id]) errors.push('duplicate species id: ' + s.id);
       ids[s.id] = true;
-      if (!s.name || !s.latin || !s.category) errors.push('species missing fields: ' + s.id);
+      if (!s.name || !s.nameEn || !s.latin || !s.category) errors.push('species missing fields: ' + s.id);
       if (['mammal', 'bird', 'reptile'].indexOf(s.category) === -1) errors.push('bad category: ' + s.id);
       if (!s.wiki) errors.push('species missing wiki title: ' + s.id);
       if (!s.facts || !s.facts.length) errors.push('species missing facts: ' + s.id);
+      if (!s.status || !s.status.label) errors.push('species missing status: ' + s.id);
       (s.parks || []).forEach(function (p) { if (!getPark(p)) errors.push('species ' + s.id + ' references unknown park ' + p); });
     });
     var bf = bigFive();

@@ -53,6 +53,16 @@ function download(url, dest) {
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+// Danish display name for credits (ids are stored in credits.json)
+function displayName(id) {
+  if (id.indexOf('park-') === 0) {
+    const p = D.getPark(id.slice(5));
+    return p ? p.name : id;
+  }
+  const s = D.getSpecies(id);
+  return s ? s.name : id;
+}
+
 function sizedThumb(url, width) {
   return url.replace(/\/(\d+)px-/, '/' + width + 'px-');
 }
@@ -142,9 +152,9 @@ async function main() {
   const credits = jobs.map(j => creditsMap.get(j[0])).filter(Boolean);
   fs.writeFileSync(CREDITS_JSON, JSON.stringify(credits, null, 2));
 
-  let md = '# Image credits\n\nAll images come from Wikipedia/Wikimedia Commons under freely licensed terms.\n';
-  md += 'Each entry links to its source article; follow through to the file page for full license and author details.\n\n';
-  credits.forEach(c => { md += '- **' + c.name + '** — [' + (c.license || 'see source') + '](' + c.source + ')\n'; });
+  let md = '# Billedkreditering\n\nAlle billeder stammer fra Wikipedia/Wikimedia Commons under frie licenser.\n';
+  md += 'Hvert opslag linker til kildeartiklen; følg videre til filsiden for fuld licens- og ophavsmandsdetaljer.\n\n';
+  credits.forEach(c => { md += '- **' + displayName(c.name) + '** — [' + (c.license || 'se kilde') + '](' + c.source + ')\n'; });
   fs.writeFileSync(path.join(__dirname, '..', 'CREDITS.md'), md);
 
   console.log('\nDone: ' + ok + ' ok, ' + fail + ' failed' + (failed.length ? ' (' + failed.join(', ') + ')' : ''));
