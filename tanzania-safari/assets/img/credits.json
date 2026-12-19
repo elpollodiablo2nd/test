@@ -1,0 +1,277 @@
+[
+  {
+    "name": "lion",
+    "source": "https://en.wikipedia.org/wiki/Lion",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "leopard",
+    "source": "https://en.wikipedia.org/wiki/African_leopard",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "african-elephant",
+    "source": "https://en.wikipedia.org/wiki/African_bush_elephant",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "african-buffalo",
+    "source": "https://en.wikipedia.org/wiki/African_buffalo",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "black-rhino",
+    "source": "https://en.wikipedia.org/wiki/Black_rhinoceros",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "cheetah",
+    "source": "https://en.wikipedia.org/wiki/Cheetah",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "masai-giraffe",
+    "source": "https://en.wikipedia.org/wiki/Masai_giraffe",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "plains-zebra",
+    "source": "https://en.wikipedia.org/wiki/Plains_zebra",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "name": "blue-wildebeest",
+    "source": "https://en.wikipedia.org/wiki/Blue_wildebeest",
+    "license": "GFDL 1.2"
+  },
+  {
+    "name": "hippopotamus",
+    "source": "https://en.wikipedia.org/wiki/Hippopotamus",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "impala",
+    "source": "https://en.wikipedia.org/wiki/Impala",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "thomsons-gazelle",
+    "source": "https://en.wikipedia.org/wiki/Thomson's_gazelle",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "grants-gazelle",
+    "source": "https://en.wikipedia.org/wiki/Grant's_gazelle",
+    "license": "GFDL 1.2"
+  },
+  {
+    "name": "steenbok",
+    "source": "https://en.wikipedia.org/wiki/Steenbok",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "name": "spotted-hyena",
+    "source": "https://en.wikipedia.org/wiki/Spotted_hyena",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "african-wild-dog",
+    "source": "https://en.wikipedia.org/wiki/African_wild_dog",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "black-backed-jackal",
+    "source": "https://en.wikipedia.org/wiki/Black-backed_jackal",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "warthog",
+    "source": "https://en.wikipedia.org/wiki/Common_warthog",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "olive-baboon",
+    "source": "https://en.wikipedia.org/wiki/Olive_baboon",
+    "license": "GFDL 1.2"
+  },
+  {
+    "name": "vervet-monkey",
+    "source": "https://en.wikipedia.org/wiki/Vervet_monkey",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "aardvark",
+    "source": "https://en.wikipedia.org/wiki/Aardvark",
+    "license": "CC BY 4.0"
+  },
+  {
+    "name": "aardwolf",
+    "source": "https://en.wikipedia.org/wiki/Aardwolf",
+    "license": "CC BY 4.0"
+  },
+  {
+    "name": "bat-eared-fox",
+    "source": "https://en.wikipedia.org/wiki/Bat-eared_fox",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "name": "serval",
+    "source": "https://en.wikipedia.org/wiki/Serval",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "common-eland",
+    "source": "https://en.wikipedia.org/wiki/Common_eland",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "greater-kudu",
+    "source": "https://en.wikipedia.org/wiki/Greater_kudu",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "name": "waterbuck",
+    "source": "https://en.wikipedia.org/wiki/Waterbuck",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "cokes-hartebeest",
+    "source": "https://en.wikipedia.org/wiki/Coke's_hartebeest",
+    "license": "CC BY 2.5"
+  },
+  {
+    "name": "topi",
+    "source": "https://en.wikipedia.org/wiki/Topi",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "fringe-eared-oryx",
+    "source": "https://en.wikipedia.org/wiki/East_African_oryx",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "kirks-dikdik",
+    "source": "https://en.wikipedia.org/wiki/Kirk's_dik-dik",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "name": "ground-pangolin",
+    "source": "https://en.wikipedia.org/wiki/Ground_pangolin",
+    "license": "CC BY 2.0"
+  },
+  {
+    "name": "cape-porcupine",
+    "source": "https://en.wikipedia.org/wiki/Cape_porcupine",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "brown-greater-galago",
+    "source": "https://en.wikipedia.org/wiki/Brown_greater_galago",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "name": "common-ostrich",
+    "source": "https://en.wikipedia.org/wiki/Common_ostrich",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "grey-crowned-crane",
+    "source": "https://en.wikipedia.org/wiki/Grey_crowned_crane",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "lilac-breasted-roller",
+    "source": "https://en.wikipedia.org/wiki/Lilac-breasted_roller",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "african-fish-eagle",
+    "source": "https://en.wikipedia.org/wiki/African_fish_eagle",
+    "license": "CC BY 2.0"
+  },
+  {
+    "name": "greater-flamingo",
+    "source": "https://en.wikipedia.org/wiki/Greater_flamingo",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "secretarybird",
+    "source": "https://en.wikipedia.org/wiki/Secretarybird",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "helmeted-guineafowl",
+    "source": "https://en.wikipedia.org/wiki/Helmeted_guineafowl",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "martial-eagle",
+    "source": "https://en.wikipedia.org/wiki/Martial_eagle",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "southern-ground-hornbill",
+    "source": "https://en.wikipedia.org/wiki/Southern_ground_hornbill",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "name": "fischers-lovebird",
+    "source": "https://en.wikipedia.org/wiki/Fischer's_lovebird",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "name": "nile-crocodile",
+    "source": "https://en.wikipedia.org/wiki/Nile_crocodile",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "name": "nile-monitor",
+    "source": "https://en.wikipedia.org/wiki/Nile_monitor",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "leopard-tortoise",
+    "source": "https://en.wikipedia.org/wiki/Leopard_tortoise",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "name": "african-rock-python",
+    "source": "https://en.wikipedia.org/wiki/African_rock_python",
+    "license": "CC BY 2.0"
+  },
+  {
+    "name": "flap-necked-chameleon",
+    "source": "https://en.wikipedia.org/wiki/Flap-necked_chameleon",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "name": "park-serengeti",
+    "source": "https://en.wikipedia.org/wiki/Serengeti_National_Park",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "name": "park-ngorongoro",
+    "source": "https://en.wikipedia.org/wiki/Ngorongoro_Conservation_Area",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "name": "park-tarangire",
+    "source": "https://en.wikipedia.org/wiki/Tarangire_National_Park",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "name": "park-lake-manyara",
+    "source": "https://en.wikipedia.org/wiki/Lake_Manyara_National_Park",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "name": "park-ruaha",
+    "source": "https://en.wikipedia.org/wiki/Ruaha_National_Park",
+    "license": "CC BY 2.0"
+  },
+  {
+    "name": "park-nyerere",
+    "source": "https://en.wikipedia.org/wiki/Nyerere_National_Park",
+    "license": "CC BY-SA 3.0"
+  }
+]
