@@ -41,7 +41,9 @@
     image: function (s) { return svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 18 5-5 3 3 3-3 3 3"/>', s || 22); },
     info: function (s) { return svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.5"/>', s || 20); },
     heart: function (s) { return svg('<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z" fill="currentColor" stroke="none"/>', s || 14); },
-    copy: function (s) { return svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', s || 18); }
+    copy: function (s) { return svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', s || 18); },
+    play: function (s) { return svg('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>', s || 18); },
+    pause: function (s) { return svg('<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/>', s || 18); }
   };
   function catIcon(cat, s) {
     if (cat === 'bird') return ICONS.bird(s);
@@ -210,6 +212,45 @@
     try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
   }
 
+  /* ---------------- oplæsning (Voxtral TTS-lydfiler, offline) ---------------- */
+  var currentAudio = null;
+  var currentAudioBtn = null;
+
+  function playButton(kind, id) {
+    var src = kind === 'park' ? 'assets/audio/park-' + id + '.mp3' : 'assets/audio/' + id + '.mp3';
+    return '<button class="play-btn" data-action="play-audio" data-src="' + src + '" aria-label="Afspil oplæsning">' +
+      ICONS.play(16) + '<span>Afspil</span></button>';
+  }
+
+  function stopAudio() {
+    if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+    if (currentAudioBtn) {
+      currentAudioBtn.classList.remove('playing');
+      currentAudioBtn.innerHTML = ICONS.play(16) + '<span>Afspil</span>';
+      currentAudioBtn = null;
+    }
+  }
+
+  function toggleAudio(btn) {
+    if (currentAudio && currentAudioBtn === btn) { stopAudio(); return; }
+    stopAudio();
+    var src = btn.getAttribute('data-src');
+    var audio = new Audio(src);
+    currentAudio = audio;
+    currentAudioBtn = btn;
+    btn.classList.add('playing');
+    btn.innerHTML = ICONS.pause(16) + '<span>Stop</span>';
+    audio.onended = stopAudio;
+    audio.onerror = function () { stopAudio(); toast('Lydfilen kunne ikke afspilles'); };
+    try {
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () { stopAudio(); toast('Lydfilen kunne ikke afspilles'); });
+    } catch (e) {
+      stopAudio();
+      toast('Lydfilen kunne ikke afspilles');
+    }
+  }
+
   // Graceful fallback for manglende medfølgende billeder (capture-fase, da error ikke bobler)
   document.addEventListener('error', function (e) {
     var t = e.target;
@@ -262,7 +303,7 @@
       '<div class="detail-body">' +
       '<div class="detail-title">' + esc(p.name) + '</div>' +
       '<div class="detail-sub" style="font-style:normal">' + esc(p.size) + ' · ' + esc(p.tag) + '</div>' +
-      '<div class="detail-section"><h3>Om</h3>' +
+      '<div class="detail-section"><div class="section-head"><h3>Om</h3>' + playButton('park', p.id) + '</div>' +
       '<div class="card" style="font-size:14.5px;line-height:1.6;color:var(--muted)">' + esc(p.desc) + '</div></div>' +
       '<div class="detail-section"><h3>Bedst til</h3><div class="tag-row">';
     p.bestFor.forEach(function (sid) {
@@ -372,7 +413,7 @@
       (s.swahili ? '<div class="detail-swahili">Swahili: ' + esc(s.swahili) + '</div>' : '') +
       (s.bigFive ? '<div class="bigfive-badge">' + ICONS.trophy(15) + ' Big Five-art</div>' : '') +
       '<div style="margin-top:12px">' + statusPill(s) + '</div>' +
-      '<div class="detail-section"><h3>Fakta i felten</h3><ul class="fact-list">';
+      '<div class="detail-section"><div class="section-head"><h3>Fakta i felten</h3>' + playButton('species', s.id) + '</div><ul class="fact-list">';
     s.facts.forEach(function (f) { html += '<li><span>' + esc(f) + '</span></li>'; });
     html += '</ul></div>' +
       '<div class="detail-section"><h3>Bedste parker at se den i</h3><div class="tag-row">';
@@ -482,6 +523,7 @@
   /* ---------------- render ---------------- */
   function render() {
     teardownMap();
+    stopAudio();
     var html = '';
     if (state.view) {
       if (state.view.type === 'park') html = viewParkDetail(state.view.id);
@@ -1160,6 +1202,7 @@
         if (mapInstance) mapInstance.zoomOut();
         break;
       case 'map-locate': locateMe(); break;
+      case 'play-audio': toggleAudio(el); break;
       case 'toggle-park-picker': state.parkPickerOpen = !state.parkPickerOpen; render(); break;
       case 'select-park':
         state.selectedPark = id;

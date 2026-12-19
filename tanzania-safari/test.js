@@ -164,5 +164,19 @@ test('artsbilleder og wiki-titler findes til fetch-scriptet', () => {
   D.PARKS.forEach(p => assert(p.wiki && p.wiki.length > 2, 'mangler wiki-titel for park ' + p.id));
 });
 
+test('lydfiler (Voxtral-oplæsning) findes for alle arter og parker', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const dir = path.join(__dirname, 'assets', 'audio');
+  const expected = D.SPECIES.map(s => s.id + '.mp3').concat(D.PARKS.map(p => 'park-' + p.id + '.mp3'));
+  const actual = fs.readdirSync(dir).filter(f => f.endsWith('.mp3'));
+  eq(actual.length, expected.length, 'antal mp3-filer i assets/audio');
+  expected.forEach(f => {
+    const p = path.join(dir, f);
+    assert(fs.existsSync(p), 'mangler lydfil ' + f);
+    assert(fs.statSync(p).size > 1000, 'lydfil for lille: ' + f);
+  });
+});
+
 console.log('\n' + passed + ' bestået, ' + failed + ' fejlet');
 process.exit(failed ? 1 : 0);

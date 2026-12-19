@@ -1,0 +1,7 @@
+{
+  "model": "voxtral-mini-tts-3-0",
+  "voice_id": "01a28da8-3f83-706d-b136-1d20be2e7d8c",
+  "voice_name": "Dansk Safari",
+  "response_format": "mp3",
+  "note": "Klonet dansk stemme oprettet 2026-12-19 ud fra brugerens egen optagelse (24,9 s WAV). Kun fakta-teksten læses op (ikke navn/status)."
+}

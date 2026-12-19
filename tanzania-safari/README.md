@@ -25,6 +25,11 @@ Hele appen er på dansk.
   swahili-navn, bevaringsstatus og fakta i felten. Søgning (dansk, engelsk, latin og
   swahili) og kategorifiltre. Hver art lister de bedste parker at se den i; hver park
   lister sine bedste arter.
+- **Oplæsning (Voxtral TTS)** — alle fakta-bokse kan læses op: tryk på **Afspil**-knappen
+  ved "Fakta i felten" på en art eller ved "Om" på en park. Lyden er genereret med
+  Mistral Voxtral (`voxtral-mini-tts-3-0`) med en klonet dansk stemme og ligger som
+  MP3-filer i `assets/audio/` — afspilning er helt offline. Kun fakta-teksten læses op,
+  ikke navn/status. Små infobokse (navn, truet-status) har ingen lyd.
 - **Dagbog (Dagbog)** — log observationer med foto (kamera eller galleri), GPS-position
   (auto-registreret via SafariGeo-pluginet, eller indtastet manuelt), park og noter.
   Arter krydses automatisk af; følg Arter set og Big Five x/5. Eksportér dagbogen som JSON.
@@ -42,7 +47,10 @@ data.js         arts-/park-/lodge-data + rene hjælpefunktioner (UMD, testbar i 
 app.js          UI-logik (visninger, lager, geolokation, fototagning)
 test.js         Node unit-tests for den rene logik:  node test.js
 tools/fetch-images.js   henter medfølgende billeder + skriver credits.json / CREDITS.md
+tools/generate-audio.js genererer oplæsnings-MP3'er via Mistral Voxtral TTS-api'et
+tools/tts-config.json   model/voice_id/response_format til lydgenerering (ingen hemmeligheder)
 assets/img/     medfølgende billeder (committet, så appen er helt offline)
+assets/audio/   medfølgende oplæsnings-MP3'er, én pr. art + én pr. park (committet)
 ```
 
 ## Udvikling
@@ -57,6 +65,13 @@ Opdatér medfølgende billeder (kræver netværk):
 
 ```bash
 node tools/fetch-images.js
+```
+
+Generér oplæsningslyden igen (kræver netværk og `MISTRAL_API_KEY` i miljøet;
+springer filer over, der allerede findes):
+
+```bash
+node tools/generate-audio.js
 ```
 
 ## Byg Android APK
